@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"math"
 	"testing"
 	"time"
@@ -377,22 +378,158 @@ func TestMinLocalBalance(t *testing.T) {
 	db, cleanup := setupTestDb(t, defaultFwdHistoryLimit)
 	defer cleanup()
 
+	protected := route.Vertex{4}
+
 	cfg := &Limits{
 		PerPeer: map[route.Vertex]Limit{
-			{4}: {
+			protected: {
 				MinLocalBalancePercent: 25,
 			},
 		},
 	}
 
-	// The balance with peer 4 is spread over two channels.
+	// Channel 5 is a second channel with the protected peer.
 	channels := map[uint64]*channel{
 		2: {peer: route.Vertex{2}},
-		4: {peer: route.Vertex{4}, capacity: 600_000, localBalance: 100_000},
-		5: {peer: route.Vertex{4}, capacity: 400_000, localBalance: 200_000},
+		4: {peer: protected},
+		5: {peer: protected},
 	}
 
 	client := newLndclientMock(channels, nil)
+
+	// 300k of 1M is local.
+	client.setLiquidity(protected, &peerLiquidity{
+		capacity:     1_000_000,
+		localBalance: 300_000,
+	}, nil)
+
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+
+	log := zaptest.NewLogger(t).Sugar()
+
+	p := NewProcess(client, log, cfg, db)
+
+	resolved := make(chan struct{})
+	p.resolvedCallback = func() {
+		resolved <- struct{}{}
+	}
+
+	exit := make(chan error)
+	go func() {
+		exit <- p.Run(ctx)
+	}()
+
+	var htlcIndex uint64
+	intercept := func(outgoingChannel uint64,
+		outgoingMsat lnwire.MilliSatoshi) (circuitKey, bool) {
+
+		key := circuitKey{channel: 2, htlc: htlcIndex}
+		htlcIndex++
+
+		event := &interceptedEvent{
+			circuitKey:      key,
+			outgoingChannel: outgoingChannel,
+			incomingMsat:    outgoingMsat,
+			outgoingMsat:    outgoingMsat,
+		}
+
+		// A forward addressed by node id carries a placeholder channel id.
+		if outgoingChannel == math.MaxUint64 {
+			event.outgoingPeer = &protected
+		}
+
+		client.htlcInterceptorRequests <- event
+
+		return key, (<-client.htlcInterceptorResponses).resume
+	}
+
+	// resolve fails the htlc back and waits until the peer controller has
+	// processed that.
+	resolve := func(key circuitKey) {
+		client.htlcEvents <- &resolvedEvent{
+			incomingCircuitKey: key,
+			outgoingCircuitKey: circuitKey{channel: 4},
+		}
+		<-resolved
+
+		_, err := p.getRateCounters(ctx)
+		require.NoError(t, err)
+	}
+
+	// One msat more than what leaves exactly the 25% minimum is not allowed.
+	_, ok := intercept(4, 50_000_001)
+	require.False(t, ok)
+
+	// Forwarding 50k leaves exactly the minimum.
+	first, ok := intercept(4, 50_000_000)
+	require.True(t, ok)
+
+	// Lnd still reports 300k, because the first htlc is not committed yet.
+	// Its amount is reserved, also for the other ways to reach the peer.
+	_, ok = intercept(4, 1)
+	require.False(t, ok)
+	_, ok = intercept(5, 1)
+	require.False(t, ok)
+	_, ok = intercept(math.MaxUint64, 1)
+	require.False(t, ok)
+
+	// The peer without a minimum is not affected when it is the outgoing side.
+	_, ok = intercept(2, 500_000_000)
+	require.True(t, ok)
+
+	// An unknown outgoing channel is left to lnd.
+	_, ok = intercept(99, 500_000_000)
+	require.True(t, ok)
+
+	// When the balance cannot be read, the htlc is failed and the process
+	// keeps running.
+	client.setLiquidity(protected, nil, errors.New("lnd unavailable"))
+	_, ok = intercept(4, 1)
+	require.False(t, ok)
+
+	// The first htlc fails back. Its reservation is gone.
+	client.setLiquidity(protected, &peerLiquidity{
+		capacity:     1_000_000,
+		localBalance: 300_000,
+	}, nil)
+	resolve(first)
+
+	_, ok = intercept(4, 50_000_000)
+	require.True(t, ok)
+
+	cancel()
+	require.ErrorIs(t, <-exit, context.Canceled)
+}
+
+// TestMinLocalBalanceQueue tests that a queued htlc is checked against the
+// minimum local balance at the time it is forwarded.
+func TestMinLocalBalanceQueue(t *testing.T) {
+	defer Timeout()()
+
+	db, cleanup := setupTestDb(t, defaultFwdHistoryLimit)
+	defer cleanup()
+
+	protected := route.Vertex{4}
+
+	cfg := &Limits{
+		PerPeer: map[route.Vertex]Limit{
+			{2}: {
+				MaxPending: 1,
+				Mode:       ModeQueue,
+			},
+			protected: {
+				MinLocalBalancePercent: 25,
+			},
+		},
+	}
+
+	client := newLndclientMock(testChannels, nil)
+	client.setLiquidity(protected, &peerLiquidity{
+		capacity:     1_000_000,
+		localBalance: 400_000,
+	}, nil)
+
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 
@@ -405,37 +542,45 @@ func TestMinLocalBalance(t *testing.T) {
 		exit <- p.Run(ctx)
 	}()
 
-	intercept := func(htlc uint64, outgoingChannel uint64,
-		outgoingMsat lnwire.MilliSatoshi) bool {
+	first := circuitKey{channel: 2, htlc: 0}
+	second := circuitKey{channel: 2, htlc: 1}
 
-		event := &interceptedEvent{
-			circuitKey:      circuitKey{channel: 2, htlc: htlc},
-			outgoingChannel: outgoingChannel,
-			incomingMsat:    outgoingMsat,
-			outgoingMsat:    outgoingMsat,
-		}
+	// The first htlc is forwarded and takes the only pending slot.
+	client.htlcInterceptorRequests <- &interceptedEvent{
+		circuitKey:      first,
+		outgoingChannel: 4,
+		incomingMsat:    50_000_000,
+		outgoingMsat:    50_000_000,
+	}
+	resp := <-client.htlcInterceptorResponses
+	require.Equal(t, first, resp.key)
+	require.True(t, resp.resume)
 
-		// A forward addressed by node id carries a placeholder channel id.
-		if outgoingChannel == math.MaxUint64 {
-			event.outgoingPeer = &route.Vertex{4}
-		}
-
-		client.htlcInterceptorRequests <- event
-
-		return (<-client.htlcInterceptorResponses).resume
+	// The second one would fit the balance now, but is queued.
+	client.htlcInterceptorRequests <- &interceptedEvent{
+		circuitKey:      second,
+		outgoingChannel: 4,
+		incomingMsat:    50_000_000,
+		outgoingMsat:    50_000_000,
 	}
 
-	// 300k of 1M is local. Forwarding 50k leaves exactly the 25% minimum.
-	require.True(t, intercept(0, 4, 50_000_000))
+	// The balance drops below what the second htlc needs while it is queued.
+	client.setLiquidity(protected, &peerLiquidity{
+		capacity:     1_000_000,
+		localBalance: 290_000,
+	}, nil)
 
-	// One msat more does not.
-	require.False(t, intercept(1, 4, 50_000_001))
+	// The first htlc settles, which frees the slot. The queued htlc is failed
+	// instead of forwarded.
+	client.htlcEvents <- &resolvedEvent{
+		incomingCircuitKey: first,
+		outgoingCircuitKey: circuitKey{channel: 4},
+		settled:            true,
+	}
 
-	// The peer without a minimum is not affected when it is the outgoing side.
-	require.True(t, intercept(2, 2, 50_000_001))
-
-	// The minimum also applies to forwards addressed by node id.
-	require.False(t, intercept(3, math.MaxUint64, 50_000_001))
+	resp = <-client.htlcInterceptorResponses
+	require.Equal(t, second, resp.key)
+	require.False(t, resp.resume)
 
 	cancel()
 	require.ErrorIs(t, <-exit, context.Canceled)

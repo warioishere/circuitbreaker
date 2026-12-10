@@ -137,18 +137,24 @@ and per-peer overrides can be configured via the web ui.
 Next to the limits on incoming htlcs, a minimum local balance can be set per
 peer (and as a default) as a percentage of the channel capacity. A htlc that
 is to be forwarded out to that peer is failed if it would push the local
-balance below the minimum. This keeps a channel from being drained completely.
-A value of 0 disables the check.
+balance with that peer below the minimum. A value of 0 disables the check.
 
+* The check is made at the moment a htlc is forwarded, also for htlcs that
+  were queued first. Htlcs that fail it are failed in every mode and count as
+  rejects of the incoming peer.
 * With multiple channels to the same peer, balance and capacity are summed
   over all of them, because `lnd` may pick a different channel to that peer
-  than the one requested in the onion.
+  than the one requested in the onion. A single one of those channels can
+  therefore still be drained.
 * The balance is read from `lnd` for every htlc that goes out to a peer with a
-  minimum set. Htlcs that `lnd` has not yet committed to the channel are not
-  part of that balance, so a burst of concurrent htlcs can overshoot the
-  minimum.
-* Blinded forwards that address the next hop by node id instead of by channel
-  are checked against that node's minimum.
+  minimum set. `lnd` deducts a forwarded htlc from that balance only once it
+  is committed to the channel. Until then `circuitbreaker` deducts it itself,
+  so that a burst of htlcs cannot pass on the same balance. Htlcs that were
+  forwarded before a restart of `circuitbreaker` and are not committed yet
+  are not known to it.
+* If the balance cannot be read from `lnd`, the htlc is failed.
+* Forwards that request the channel by an alias and blinded forwards that
+  address the next hop by node id are checked like any other.
 
 ## Stub/demo
 

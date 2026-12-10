@@ -331,6 +331,12 @@ func (s *stubLndClient) listChannels() (map[uint64]*channel, error) {
 	return s.getChannels(false), nil
 }
 
+func (s *stubLndClient) getPeerLiquidity(ctx context.Context,
+	peer route.Vertex) (*peerLiquidity, error) {
+
+	return &peerLiquidity{}, nil
+}
+
 func (s *stubLndClient) getChannels(closed bool) map[uint64]*channel {
 	allChannels := make(map[uint64]*channel)
 	for key, peer := range s.peers {

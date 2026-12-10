@@ -70,6 +70,7 @@ type peerController struct {
 	lastChannelSync time.Time
 	pubKey          route.Vertex
 	lnd             lndclient
+	liquidity       *liquidityGuard
 	now             func() time.Time
 	htlcCompleted   func(context.Context, *HtlcInfo) error
 }
@@ -85,10 +86,9 @@ type peerInterceptEvent struct {
 
 	peerInitiated bool
 
-	// outgoingBlocked is set when the outgoing peer's minimum local balance
-	// does not allow this htlc. Such htlcs are failed in every mode, because
-	// queueing them does not bring liquidity back.
-	outgoingBlocked bool
+	// outgoingMin is set when the htlc goes out to a peer with a minimum
+	// local balance.
+	outgoingMin *outgoingMinBalance
 }
 
 type peerResolvedEvent struct {
@@ -114,6 +114,7 @@ type peerControllerCfg struct {
 	burstSize     int
 	htlcs         map[circuitKey]*inFlightHtlc
 	lnd           lndclient
+	liquidity     *liquidityGuard
 	pubKey        route.Vertex
 	now           func() time.Time
 	htlcCompleted func(context.Context, *HtlcInfo) error
@@ -153,6 +154,7 @@ func newPeerController(cfg *peerControllerCfg) *peerController {
 		htlcs:           cfg.htlcs,
 		rateCounters:    rateCounters,
 		lnd:             cfg.lnd,
+		liquidity:       cfg.liquidity,
 		pubKey:          cfg.pubKey,
 		lastChannelSync: cfg.now(),
 		now:             cfg.now,
@@ -299,19 +301,6 @@ func (p *peerController) run(ctx context.Context) error {
 				continue
 			}
 
-			if event.outgoingBlocked {
-				logger.Infow("Outgoing local balance too low",
-					"outgoingChannel", event.outgoingChannel)
-
-				if err := event.resume(false); err != nil {
-					return err
-				}
-
-				p.incrCounter(eventReject)
-
-				continue
-			}
-
 			mode := p.cfg.Mode
 
 			switch {
@@ -333,7 +322,7 @@ func (p *peerController) run(ctx context.Context) error {
 
 			// All signs green, forward the htlc.
 			default:
-				if err := p.forward(event.interceptEvent); err != nil {
+				if err := p.forward(ctx, event); err != nil {
 					return err
 				}
 
@@ -370,7 +359,7 @@ func (p *peerController) run(ctx context.Context) error {
 
 			event := listItem.Value.(peerInterceptEvent)
 
-			if err := p.forward(event.interceptEvent); err != nil {
+			if err := p.forward(ctx, event); err != nil {
 				return err
 			}
 
@@ -443,6 +432,7 @@ func (p *peerController) markHtlcComplete(ctx context.Context, key circuitKey,
 
 	// Remove from our list of active HTLCs.
 	delete(p.htlcs, key)
+	p.liquidity.release(key)
 
 	// If no resolution is provided, we don't know the outcome of this HTLC (we
 	// re-synced and it was no longer present), so there is no further action to
@@ -490,7 +480,30 @@ func getRate(maxHourlyRate int64) rate.Limit {
 	return rate.Limit(float64(maxHourlyRate) / 3600)
 }
 
-func (p *peerController) forward(event interceptEvent) error {
+// forward resumes the htlc, unless the minimum local balance of its outgoing
+// peer does not allow it. In that case the htlc is failed in every mode,
+// because queueing does not bring liquidity back.
+func (p *peerController) forward(ctx context.Context,
+	event peerInterceptEvent) error {
+
+	outgoingMin := event.outgoingMin
+	if outgoingMin != nil && !p.liquidity.reserve(
+		ctx, event.circuitKey, *outgoingMin, event.outgoingMsat,
+	) {
+
+		logger := p.keyLogger(event.circuitKey)
+		logger.Infow("Outgoing local balance too low",
+			"outgoingPeer", outgoingMin.peer.String())
+
+		if err := event.resume(false); err != nil {
+			return err
+		}
+
+		p.incrCounter(eventReject)
+
+		return nil
+	}
+
 	p.htlcs[event.circuitKey] = &inFlightHtlc{
 		addedTs:      p.now(),
 		incomingMsat: event.incomingMsat,

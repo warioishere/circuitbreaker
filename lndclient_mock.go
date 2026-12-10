@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"sync"
 
 	"github.com/lightningnetwork/lnd/lnrpc/routerrpc"
 	"github.com/lightningnetwork/lnd/routing/route"
@@ -29,6 +30,10 @@ type lndclientMock struct {
 
 	channels       map[uint64]*channel
 	closedChannels map[uint64]*channel
+
+	liquidityLock sync.Mutex
+	liquidity     map[route.Vertex]*peerLiquidity
+	liquidityErr  error
 }
 
 func newLndclientMock(channels, closedChannels map[uint64]*channel) *lndclientMock {
@@ -50,6 +55,37 @@ func (l *lndclientMock) getInfo() (*info, error) {
 
 func (l *lndclientMock) listChannels() (map[uint64]*channel, error) {
 	return l.channels, nil
+}
+
+func (l *lndclientMock) setLiquidity(peer route.Vertex,
+	liquidity *peerLiquidity, err error) {
+
+	l.liquidityLock.Lock()
+	defer l.liquidityLock.Unlock()
+
+	if l.liquidity == nil {
+		l.liquidity = make(map[route.Vertex]*peerLiquidity)
+	}
+	l.liquidity[peer] = liquidity
+	l.liquidityErr = err
+}
+
+func (l *lndclientMock) getPeerLiquidity(ctx context.Context,
+	peer route.Vertex) (*peerLiquidity, error) {
+
+	l.liquidityLock.Lock()
+	defer l.liquidityLock.Unlock()
+
+	if l.liquidityErr != nil {
+		return nil, l.liquidityErr
+	}
+
+	liquidity, ok := l.liquidity[peer]
+	if !ok {
+		return &peerLiquidity{}, nil
+	}
+
+	return liquidity, nil
 }
 
 func (l *lndclientMock) listClosedChannels() (map[uint64]*channel, error) {

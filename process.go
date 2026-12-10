@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/btcsuite/btcd/btcutil"
 	"github.com/lightningnetwork/lnd/lnwire"
 	"github.com/lightningnetwork/lnd/routing/route"
 	"go.uber.org/zap"
@@ -37,6 +36,9 @@ type lndclient interface {
 
 	getPendingIncomingHtlcs(ctx context.Context, peer *route.Vertex) (
 		map[route.Vertex]map[circuitKey]*inFlightHtlc, error)
+
+	getPeerLiquidity(ctx context.Context, peer route.Vertex) (
+		*peerLiquidity, error)
 }
 
 type circuitKey struct {
@@ -69,10 +71,11 @@ type rateCountersRequest struct {
 }
 
 type process struct {
-	db     *Db
-	client lndclient
-	limits *Limits
-	log    *zap.SugaredLogger
+	db        *Db
+	client    lndclient
+	limits    *Limits
+	log       *zap.SugaredLogger
+	liquidity *liquidityGuard
 
 	interceptChan           chan interceptEvent
 	resolveChan             chan resolvedEvent
@@ -98,6 +101,7 @@ func NewProcess(client lndclient, log *zap.SugaredLogger, limits *Limits, db *Db
 		db:                      db,
 		log:                     log,
 		client:                  client,
+		liquidity:               newLiquidityGuard(client, log),
 		interceptChan:           make(chan interceptEvent),
 		resolveChan:             make(chan resolvedEvent),
 		updateLimitChan:         make(chan updateLimitEvent),
@@ -251,53 +255,56 @@ func (p *process) peerLimit(peer route.Vertex) Limit {
 	return limit
 }
 
-// outgoingLiquidityBlocked reports whether forwarding the htlc would push the
-// local balance with the outgoing peer below that peer's configured minimum.
-// Balances are summed over all channels with the peer, because lnd is free to
-// forward over a different channel to the same peer than the requested one.
-func (p *process) outgoingLiquidityBlocked(event interceptEvent) (bool, error) {
+// minLocalBalanceSet reports whether any limit has a minimum local balance.
+func (p *process) minLocalBalanceSet() bool {
+	if p.limits.Default.MinLocalBalancePercent > 0 {
+		return true
+	}
+
+	for _, limit := range p.limits.PerPeer {
+		if limit.MinLocalBalancePercent > 0 {
+			return true
+		}
+	}
+
+	return false
+}
+
+// outgoingMinBalance returns the minimum local balance that applies to the
+// htlc because of its outgoing peer, or nil if there is none.
+func (p *process) outgoingMinBalance(event interceptEvent) (
+	*outgoingMinBalance, error) {
+
+	if !p.minLocalBalanceSet() {
+		return nil, nil
+	}
+
 	var peer route.Vertex
 	if event.outgoingPeer != nil {
 		peer = *event.outgoingPeer
 	} else {
-		chanInfo, err := p.getChanInfo(event.outgoingChannel)
+		chanInfo, err := p.getOpenChanInfo(event.outgoingChannel)
 		switch {
-		// Lnd fails htlcs that request an unknown outgoing channel by itself.
+		// Lnd does not forward to a channel that it does not list as open.
 		case errors.Is(err, errChannelNotFound):
-			return false, nil
+			return nil, nil
 
 		case err != nil:
-			return false, err
+			return nil, err
 		}
 
 		peer = chanInfo.peer
 	}
 
-	minPercent := p.peerLimit(peer).MinLocalBalancePercent
-	if minPercent == 0 {
-		return false, nil
+	percent := p.peerLimit(peer).MinLocalBalancePercent
+	if percent == 0 {
+		return nil, nil
 	}
 
-	// Balances change with every forward, so the channel cache cannot be used.
-	channels, err := p.client.listChannels()
-	if err != nil {
-		return false, err
-	}
-
-	var capacity, local btcutil.Amount
-	for _, ch := range channels {
-		if ch.peer != peer {
-			continue
-		}
-
-		capacity += ch.capacity
-		local += ch.localBalance
-	}
-
-	localMsat := lnwire.NewMSatFromSatoshis(local)
-	minMsat := lnwire.NewMSatFromSatoshis(capacity * btcutil.Amount(minPercent) / 100)
-
-	return localMsat < minMsat+event.outgoingMsat, nil
+	return &outgoingMinBalance{
+		peer:    peer,
+		percent: percent,
+	}, nil
 }
 
 func (p *process) createPeerController(ctx context.Context, peer route.Vertex,
@@ -310,6 +317,7 @@ func (p *process) createPeerController(ctx context.Context, peer route.Vertex,
 		burstSize: p.burstSize,
 		htlcs:     htlcs,
 		lnd:       p.client,
+		liquidity: p.liquidity,
 		pubKey:    peer,
 		now:       time.Now,
 		htlcCompleted: func(ctx context.Context, htlc *HtlcInfo) error {
@@ -376,15 +384,15 @@ func (p *process) eventLoop(ctx context.Context, group *errgroup.Group) error {
 
 			ctrl := p.getPeerController(ctx, chanInfo.peer, group.Go)
 
-			outgoingBlocked, err := p.outgoingLiquidityBlocked(interceptEvent)
+			outgoingMin, err := p.outgoingMinBalance(interceptEvent)
 			if err != nil {
 				return err
 			}
 
 			peerEvent := peerInterceptEvent{
-				interceptEvent:  interceptEvent,
-				peerInitiated:   !chanInfo.initiator,
-				outgoingBlocked: outgoingBlocked,
+				interceptEvent: interceptEvent,
+				peerInitiated:  !chanInfo.initiator,
+				outgoingMin:    outgoingMin,
 			}
 			if err := ctrl.process(ctx, peerEvent); err != nil {
 				return err
@@ -585,7 +593,9 @@ func (p *process) processInterceptor(ctx context.Context,
 	}
 }
 
-func (p *process) getChanInfo(channel uint64) (*channel, error) {
+// getOpenChanInfo looks up a channel in the cache and, if it is not there, in
+// the open channels of lnd.
+func (p *process) getOpenChanInfo(channel uint64) (*channel, error) {
 	// Try to look up from the cache.
 	ch, ok := p.chanMap[channel]
 	if ok {
@@ -608,6 +618,15 @@ func (p *process) getChanInfo(channel uint64) (*channel, error) {
 		return ch, nil
 	}
 
+	return nil, fmt.Errorf("%w: %v", errChannelNotFound, channel)
+}
+
+func (p *process) getChanInfo(channel uint64) (*channel, error) {
+	ch, err := p.getOpenChanInfo(channel)
+	if !errors.Is(err, errChannelNotFound) {
+		return ch, err
+	}
+
 	// If the channel is not open, fall back to checking our closed
 	// channels.
 	closedChannels, err := p.client.listClosedChannels()
@@ -620,7 +639,7 @@ func (p *process) getChanInfo(channel uint64) (*channel, error) {
 		p.chanMap[chanId] = ch
 	}
 
-	ch, ok = p.chanMap[channel]
+	ch, ok := p.chanMap[channel]
 	if ok {
 		return ch, nil
 	}

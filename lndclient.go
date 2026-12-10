@@ -246,10 +246,17 @@ func (l *lndclientGrpc) getInfo() (*info, error) {
 type channel struct {
 	peer      route.Vertex
 	initiator bool
+}
 
-	// capacity and localBalance are only set for open channels.
+// peerLiquidity is a snapshot of the local commitments of all channels with a
+// peer.
+type peerLiquidity struct {
 	capacity     btcutil.Amount
 	localBalance btcutil.Amount
+
+	// committedForwards holds the incoming circuits of the outgoing htlcs
+	// whose amount is already deducted from localBalance.
+	committedForwards map[circuitKey]struct{}
 }
 
 func (l *lndclientGrpc) listChannels() (map[uint64]*channel, error) {
@@ -268,15 +275,58 @@ func (l *lndclientGrpc) listChannels() (map[uint64]*channel, error) {
 			return nil, err
 		}
 
-		chans[rpcChan.ChanId] = &channel{
-			peer:         peer,
-			initiator:    rpcChan.Initiator,
-			capacity:     btcutil.Amount(rpcChan.Capacity),
-			localBalance: btcutil.Amount(rpcChan.LocalBalance),
+		ch := &channel{
+			peer:      peer,
+			initiator: rpcChan.Initiator,
+		}
+		chans[rpcChan.ChanId] = ch
+
+		// A forward can request the channel by any of its aliases or, for a
+		// zero conf channel, by its confirmed short channel id.
+		for _, alias := range rpcChan.AliasScids {
+			chans[alias] = ch
+		}
+		if rpcChan.ZeroConfConfirmedScid != 0 {
+			chans[rpcChan.ZeroConfConfirmedScid] = ch
 		}
 	}
 
 	return chans, nil
+}
+
+func (l *lndclientGrpc) getPeerLiquidity(ctx context.Context,
+	peer route.Vertex) (*peerLiquidity, error) {
+
+	ctx, cancel := context.WithTimeout(ctx, rpcTimeout)
+	defer cancel()
+
+	resp, err := l.main.ListChannels(ctx, &lnrpc.ListChannelsRequest{
+		Peer: peer[:],
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	liquidity := &peerLiquidity{
+		committedForwards: make(map[circuitKey]struct{}),
+	}
+	for _, rpcChan := range resp.Channels {
+		liquidity.capacity += btcutil.Amount(rpcChan.Capacity)
+		liquidity.localBalance += btcutil.Amount(rpcChan.LocalBalance)
+
+		for _, htlc := range rpcChan.PendingHtlcs {
+			if htlc.Incoming {
+				continue
+			}
+
+			liquidity.committedForwards[circuitKey{
+				channel: htlc.ForwardingChannel,
+				htlc:    htlc.ForwardingHtlcIndex,
+			}] = struct{}{}
+		}
+	}
+
+	return liquidity, nil
 }
 
 func (l *lndclientGrpc) listClosedChannels() (map[uint64]*channel, error) {
