@@ -37,8 +37,12 @@ const EditLimitsForm = ({
   );
   const [maxPending, setMaxPending] = useState(initialValues?.maxPending || '');
   const [mode, setMode] = useState<Mode>(initialValues?.mode || Mode.Fail);
+  // A peer without a limit of its own starts from the default minimum,
+  // because a peer limit does not inherit it.
+  const defaultMinLocalBalancePercent =
+    data?.defaultLimit.minLocalBalancePercent || '0';
   const [minLocalBalancePercent, setMinLocalBalancePercent] = useState(
-    initialValues?.minLocalBalancePercent || '0'
+    initialValues?.minLocalBalancePercent || defaultMinLocalBalancePercent
   );
 
   const [isUseDefaultValues, setIsUseDefaultValues] = useState(false);
@@ -66,7 +70,7 @@ const EditLimitsForm = ({
       setMaxPending('');
       setIsMaxPendingUnlimited(false);
       setMode(Mode.Fail);
-      setMinLocalBalancePercent('0');
+      setMinLocalBalancePercent(defaultMinLocalBalancePercent);
     }
   };
 

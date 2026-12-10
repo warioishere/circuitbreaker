@@ -153,6 +153,9 @@ balance with that peer below the minimum. A value of 0 disables the check.
   forwarded before a restart of `circuitbreaker` and are not committed yet
   are not known to it.
 * If the balance cannot be read from `lnd`, the htlc is failed.
+* A peer with a limit of its own does not inherit the default minimum. Its
+  own value applies, also when that is 0. The edit form of a peer without a
+  limit starts from the default minimum.
 * Forwards that request the channel by an alias and blinded forwards that
   address the next hop by node id are checked like any other.
 
