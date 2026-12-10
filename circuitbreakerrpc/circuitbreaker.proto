@@ -108,6 +108,12 @@ message Limit {
     int64 max_hourly_rate = 3;
 	int64 max_pending = 5;
     Mode mode = 6;
+
+    // The percentage of the total channel capacity with this peer that must
+    // remain on the local side after forwarding a htlc out to this peer.
+    // Htlcs that would push the local balance below it are failed. Zero
+    // disables the check.
+    int64 min_local_balance_percent = 7;
 }
 
 message Counter {

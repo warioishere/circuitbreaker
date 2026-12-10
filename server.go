@@ -79,8 +79,15 @@ func (s *server) GetInfo(ctx context.Context,
 
 func unmarshalLimit(rpcLimit *circuitbreakerrpc.Limit) (Limit, error) {
 	limit := Limit{
-		MaxHourlyRate: rpcLimit.MaxHourlyRate,
-		MaxPending:    rpcLimit.MaxPending,
+		MaxHourlyRate:          rpcLimit.MaxHourlyRate,
+		MaxPending:             rpcLimit.MaxPending,
+		MinLocalBalancePercent: rpcLimit.MinLocalBalancePercent,
+	}
+
+	if limit.MinLocalBalancePercent < 0 || limit.MinLocalBalancePercent > 100 {
+		return Limit{}, errors.New(
+			"min local balance percent must be between 0 and 100",
+		)
 	}
 
 	switch rpcLimit.Mode {
@@ -202,8 +209,9 @@ func (s *server) UpdateDefaultLimit(ctx context.Context,
 
 func marshalLimit(limit Limit) (*circuitbreakerrpc.Limit, error) {
 	rpcLimit := &circuitbreakerrpc.Limit{
-		MaxHourlyRate: limit.MaxHourlyRate,
-		MaxPending:    limit.MaxPending,
+		MaxHourlyRate:          limit.MaxHourlyRate,
+		MaxPending:             limit.MaxPending,
+		MinLocalBalancePercent: limit.MinLocalBalancePercent,
 	}
 
 	switch limit.Mode {

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/btcsuite/btcd/btcutil"
 	"github.com/lightningnetwork/lnd/lnwire"
 	"github.com/lightningnetwork/lnd/routing/route"
 	"go.uber.org/zap"
@@ -45,9 +46,11 @@ type circuitKey struct {
 
 type interceptEvent struct {
 	circuitKey
-	incomingMsat lnwire.MilliSatoshi
-	outgoingMsat lnwire.MilliSatoshi
-	resume       func(bool) error
+	outgoingChannel uint64
+	outgoingPeer    *route.Vertex
+	incomingMsat    lnwire.MilliSatoshi
+	outgoingMsat    lnwire.MilliSatoshi
+	resume          func(bool) error
 }
 
 type resolvedEvent struct {
@@ -238,18 +241,72 @@ func (p *process) getPeerController(ctx context.Context, peer route.Vertex,
 	return p.createPeerController(ctx, peer, startGo, htlcs)
 }
 
+// peerLimit returns the limit that applies to the given peer.
+func (p *process) peerLimit(peer route.Vertex) Limit {
+	limit, ok := p.limits.PerPeer[peer]
+	if !ok {
+		return p.limits.Default
+	}
+
+	return limit
+}
+
+// outgoingLiquidityBlocked reports whether forwarding the htlc would push the
+// local balance with the outgoing peer below that peer's configured minimum.
+// Balances are summed over all channels with the peer, because lnd is free to
+// forward over a different channel to the same peer than the requested one.
+func (p *process) outgoingLiquidityBlocked(event interceptEvent) (bool, error) {
+	var peer route.Vertex
+	if event.outgoingPeer != nil {
+		peer = *event.outgoingPeer
+	} else {
+		chanInfo, err := p.getChanInfo(event.outgoingChannel)
+		switch {
+		// Lnd fails htlcs that request an unknown outgoing channel by itself.
+		case errors.Is(err, errChannelNotFound):
+			return false, nil
+
+		case err != nil:
+			return false, err
+		}
+
+		peer = chanInfo.peer
+	}
+
+	minPercent := p.peerLimit(peer).MinLocalBalancePercent
+	if minPercent == 0 {
+		return false, nil
+	}
+
+	// Balances change with every forward, so the channel cache cannot be used.
+	channels, err := p.client.listChannels()
+	if err != nil {
+		return false, err
+	}
+
+	var capacity, local btcutil.Amount
+	for _, ch := range channels {
+		if ch.peer != peer {
+			continue
+		}
+
+		capacity += ch.capacity
+		local += ch.localBalance
+	}
+
+	localMsat := lnwire.NewMSatFromSatoshis(local)
+	minMsat := lnwire.NewMSatFromSatoshis(capacity * btcutil.Amount(minPercent) / 100)
+
+	return localMsat < minMsat+event.outgoingMsat, nil
+}
+
 func (p *process) createPeerController(ctx context.Context, peer route.Vertex,
 	startGo func(func() error),
 	htlcs map[circuitKey]*inFlightHtlc) *peerController {
 
-	peerCfg, ok := p.limits.PerPeer[peer]
-	if !ok {
-		peerCfg = p.limits.Default
-	}
-
 	cfg := &peerControllerCfg{
 		logger:    p.log,
-		limit:     peerCfg,
+		limit:     p.peerLimit(peer),
 		burstSize: p.burstSize,
 		htlcs:     htlcs,
 		lnd:       p.client,
@@ -319,9 +376,15 @@ func (p *process) eventLoop(ctx context.Context, group *errgroup.Group) error {
 
 			ctrl := p.getPeerController(ctx, chanInfo.peer, group.Go)
 
+			outgoingBlocked, err := p.outgoingLiquidityBlocked(interceptEvent)
+			if err != nil {
+				return err
+			}
+
 			peerEvent := peerInterceptEvent{
-				interceptEvent: interceptEvent,
-				peerInitiated:  !chanInfo.initiator,
+				interceptEvent:  interceptEvent,
+				peerInitiated:   !chanInfo.initiator,
+				outgoingBlocked: outgoingBlocked,
 			}
 			if err := ctrl.process(ctx, peerEvent); err != nil {
 				return err
@@ -508,10 +571,12 @@ func (p *process) processInterceptor(ctx context.Context,
 
 		select {
 		case p.interceptChan <- interceptEvent{
-			circuitKey:   key,
-			incomingMsat: event.incomingMsat,
-			outgoingMsat: event.outgoingMsat,
-			resume:       resume,
+			circuitKey:      key,
+			outgoingChannel: event.outgoingChannel,
+			outgoingPeer:    event.outgoingPeer,
+			incomingMsat:    event.incomingMsat,
+			outgoingMsat:    event.outgoingMsat,
+			resume:          resume,
 		}:
 
 		case <-ctx.Done():

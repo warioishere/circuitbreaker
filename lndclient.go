@@ -7,6 +7,7 @@ import (
 	"os"
 	"time"
 
+	"github.com/btcsuite/btcd/btcutil"
 	"github.com/lightningnetwork/lnd/lnrpc"
 	"github.com/lightningnetwork/lnd/lnrpc/routerrpc"
 	"github.com/lightningnetwork/lnd/lnwire"
@@ -105,7 +106,12 @@ type lndHtlcInterceptorClient struct {
 }
 
 type interceptedEvent struct {
-	circuitKey   circuitKey
+	circuitKey      circuitKey
+	outgoingChannel uint64
+
+	// outgoingPeer is set for forwards that address the next hop by node id.
+	// For those, outgoingChannel does not hold a channel id.
+	outgoingPeer *route.Vertex
 	incomingMsat lnwire.MilliSatoshi
 	outgoingMsat lnwire.MilliSatoshi
 }
@@ -116,13 +122,25 @@ func (h *lndHtlcInterceptorClient) recv() (*interceptedEvent, error) {
 		return nil, err
 	}
 
+	var outgoingPeer *route.Vertex
+	if len(event.OutgoingRequestedNodeId) > 0 {
+		peer, err := route.NewVertexFromBytes(event.OutgoingRequestedNodeId)
+		if err != nil {
+			return nil, err
+		}
+
+		outgoingPeer = &peer
+	}
+
 	return &interceptedEvent{
 		circuitKey: circuitKey{
 			channel: event.IncomingCircuitKey.ChanId,
 			htlc:    event.IncomingCircuitKey.HtlcId,
 		},
-		incomingMsat: lnwire.MilliSatoshi(event.IncomingAmountMsat),
-		outgoingMsat: lnwire.MilliSatoshi(event.OutgoingAmountMsat),
+		outgoingChannel: event.OutgoingRequestedChanId,
+		outgoingPeer:    outgoingPeer,
+		incomingMsat:    lnwire.MilliSatoshi(event.IncomingAmountMsat),
+		outgoingMsat:    lnwire.MilliSatoshi(event.OutgoingAmountMsat),
 	}, nil
 }
 
@@ -184,7 +202,7 @@ func NewLndClient(cfg *LndConfig) (*lndclientGrpc, error) {
 		grpc.WithPerRPCCredentials(cred),
 	}
 
-	conn, err := grpc.Dial(cfg.RpcServer, opts...)
+	conn, err := grpc.NewClient(cfg.RpcServer, opts...)
 	if err != nil {
 		return nil, fmt.Errorf(
 			"unable to connect to RPC server: %v", err)
@@ -228,6 +246,10 @@ func (l *lndclientGrpc) getInfo() (*info, error) {
 type channel struct {
 	peer      route.Vertex
 	initiator bool
+
+	// capacity and localBalance are only set for open channels.
+	capacity     btcutil.Amount
+	localBalance btcutil.Amount
 }
 
 func (l *lndclientGrpc) listChannels() (map[uint64]*channel, error) {
@@ -247,8 +269,10 @@ func (l *lndclientGrpc) listChannels() (map[uint64]*channel, error) {
 		}
 
 		chans[rpcChan.ChanId] = &channel{
-			peer:      peer,
-			initiator: rpcChan.Initiator,
+			peer:         peer,
+			initiator:    rpcChan.Initiator,
+			capacity:     btcutil.Amount(rpcChan.Capacity),
+			localBalance: btcutil.Amount(rpcChan.LocalBalance),
 		}
 	}
 

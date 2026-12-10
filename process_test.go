@@ -2,9 +2,11 @@ package main
 
 import (
 	"context"
+	"math"
 	"testing"
 	"time"
 
+	"github.com/lightningnetwork/lnd/lnwire"
 	"github.com/lightningnetwork/lnd/routing/route"
 	"github.com/stretchr/testify/require"
 	"go.uber.org/zap/zaptest"
@@ -362,6 +364,78 @@ func TestBlocked(t *testing.T) {
 	client.htlcInterceptorRequests <- interceptReq
 	resp := <-client.htlcInterceptorResponses
 	require.False(t, resp.resume)
+
+	cancel()
+	require.ErrorIs(t, <-exit, context.Canceled)
+}
+
+// TestMinLocalBalance tests that htlcs are failed when forwarding them would
+// push the local balance with the outgoing peer below the configured minimum.
+func TestMinLocalBalance(t *testing.T) {
+	defer Timeout()()
+
+	db, cleanup := setupTestDb(t, defaultFwdHistoryLimit)
+	defer cleanup()
+
+	cfg := &Limits{
+		PerPeer: map[route.Vertex]Limit{
+			{4}: {
+				MinLocalBalancePercent: 25,
+			},
+		},
+	}
+
+	// The balance with peer 4 is spread over two channels.
+	channels := map[uint64]*channel{
+		2: {peer: route.Vertex{2}},
+		4: {peer: route.Vertex{4}, capacity: 600_000, localBalance: 100_000},
+		5: {peer: route.Vertex{4}, capacity: 400_000, localBalance: 200_000},
+	}
+
+	client := newLndclientMock(channels, nil)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+
+	log := zaptest.NewLogger(t).Sugar()
+
+	p := NewProcess(client, log, cfg, db)
+
+	exit := make(chan error)
+	go func() {
+		exit <- p.Run(ctx)
+	}()
+
+	intercept := func(htlc uint64, outgoingChannel uint64,
+		outgoingMsat lnwire.MilliSatoshi) bool {
+
+		event := &interceptedEvent{
+			circuitKey:      circuitKey{channel: 2, htlc: htlc},
+			outgoingChannel: outgoingChannel,
+			incomingMsat:    outgoingMsat,
+			outgoingMsat:    outgoingMsat,
+		}
+
+		// A forward addressed by node id carries a placeholder channel id.
+		if outgoingChannel == math.MaxUint64 {
+			event.outgoingPeer = &route.Vertex{4}
+		}
+
+		client.htlcInterceptorRequests <- event
+
+		return (<-client.htlcInterceptorResponses).resume
+	}
+
+	// 300k of 1M is local. Forwarding 50k leaves exactly the 25% minimum.
+	require.True(t, intercept(0, 4, 50_000_000))
+
+	// One msat more does not.
+	require.False(t, intercept(1, 4, 50_000_001))
+
+	// The peer without a minimum is not affected when it is the outgoing side.
+	require.True(t, intercept(2, 2, 50_000_001))
+
+	// The minimum also applies to forwards addressed by node id.
+	require.False(t, intercept(3, math.MaxUint64, 50_000_001))
 
 	cancel()
 	require.ErrorIs(t, <-exit, context.Canceled)

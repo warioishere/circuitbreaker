@@ -15,6 +15,7 @@ interface Limit {
   maxHourlyRate: string;
   maxPending: string;
   mode: Mode;
+  minLocalBalancePercent: string;
 }
 
 interface NodeLimit {
@@ -45,6 +46,7 @@ type ColumnId =
   | 'queueLen'
   | 'limit.maxPending'
   | 'limit.maxHourlyRate'
-  | 'limit.mode';
+  | 'limit.mode'
+  | 'limit.minLocalBalancePercent';
 
 type Order = 'asc' | 'desc';

@@ -42,6 +42,8 @@ func TestDb(t *testing.T) {
 		MaxHourlyRate: 1,
 		MaxPending:    2,
 		Mode:          ModeQueue,
+
+		MinLocalBalancePercent: 30,
 	}
 
 	require.NoError(t, db.UpdateLimit(ctx, peer, limit))

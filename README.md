@@ -54,7 +54,7 @@ and day on a peer-by-peer basis.
 ## How to use
 
 ### Requirements
-* `go` 1.19
+* `go` 1.26.10
 * `lnd` version 0.15.4-beta or above.
 
 ### Configuration
@@ -77,6 +77,29 @@ linux).
   
   `docker run -v <lnd_tls_cert_path>:/root/.lnd/tls.cert -v <lnd_macaroon_path>:/root/.lnd/data/chain/bitcoin/mainnet/admin.macaroon -p 9235:9235 ghcr.io/lightningequipment/circuitbreaker:latest --rpcserver host.docker.internal:10009 --httplisten 0.0.0.0:9235`
 * Open http://127.0.0.1:9235 in a browser.
+
+### Run next to btcpayserver-docker
+
+For a [btcpayserver-docker](https://github.com/btcpayserver/btcpayserver-docker)
+deployment that uses `lnd`:
+
+* Clone this repository on the server that runs btcpayserver-docker.
+* Run `./btcpay-docker-setup.sh`.
+
+The script builds the image from the checkout and starts a `circuitbreaker`
+container that joins the docker network of the `lnd` container and mounts its
+data volume read-only, where `tls.cert` and `admin.macaroon` are located. The
+volume and network are looked up on the running `btcpayserver_lnd_bitcoin`
+container. The database is kept in the `circuitbreaker_datadir` volume.
+Rerunning the script rebuilds the image and replaces the container.
+
+The web ui has no authentication. The script publishes it on `127.0.0.1:9235`
+of the server only; use an ssh tunnel to reach it:
+
+`ssh -L 9235:127.0.0.1:9235 <server>`
+
+The defaults can be changed through environment variables, see the header of
+the script.
 
 ## Operating modes
 
@@ -109,6 +132,24 @@ and per-peer overrides can be configured via the web ui.
 
   WARNING: See `queue` mode warning.
 
+## Minimum local balance
+
+Next to the limits on incoming htlcs, a minimum local balance can be set per
+peer (and as a default) as a percentage of the channel capacity. A htlc that
+is to be forwarded out to that peer is failed if it would push the local
+balance below the minimum. This keeps a channel from being drained completely.
+A value of 0 disables the check.
+
+* With multiple channels to the same peer, balance and capacity are summed
+  over all of them, because `lnd` may pick a different channel to that peer
+  than the one requested in the onion.
+* The balance is read from `lnd` for every htlc that goes out to a peer with a
+  minimum set. Htlcs that `lnd` has not yet committed to the channel are not
+  part of that balance, so a burst of concurrent htlcs can overshoot the
+  minimum.
+* Blinded forwards that address the next hop by node id instead of by channel
+  are checked against that node's minimum.
+
 ## Stub/demo
 
 For a quick try out or demo, it is possible to run circuitbreaker in stub mode.
@@ -118,7 +159,10 @@ In this mode, fake traffic is generated and no lnd instance is required.
 
 ## Development
 
-To build the frontend via docker: run `./build_frontend.sh`.
+To build the frontend via docker: run `./build-frontend.sh`.
+
+To regenerate the grpc code after changing `circuitbreakerrpc/circuitbreaker.proto`:
+run `make protoc-go-docker` in `circuitbreakerrpc/`.
 
 ## Limitations
 * This software is alpha quality. Use at your own risk and be careful in particular on mainnet.

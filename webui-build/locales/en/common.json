@@ -6,6 +6,8 @@
   "max-hourly-rate": "Max hourly rate",
   "max-pending": "Max pending",
   "mode": "Mode",
+  "min-local-balance": "Min local balance (%)",
+  "min-local-balance-description": "Htlcs forwarded out to this peer are failed if they would push the local balance below this share of the channel capacity. 0 disables the check.",
   "queue-alert": "If something goes wrong in queue mode, this may lead to channel force-closes in lnd 0.15 and below",
   "save": "Save changes",
   "unlimited": "Unlimited",
@@ -59,7 +61,8 @@
       "title": "Limits",
       "maxPending": "Max Pending",
       "maxHourlyRate": "Max Hourly Rate",
-      "mode": "Mode"
+      "mode": "Mode",
+      "minLocalBalancePercent": "Min Local Balance"
     }
   }
 }

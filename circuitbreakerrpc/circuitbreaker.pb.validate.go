@@ -11,6 +11,7 @@ import (
 	"net/mail"
 	"net/url"
 	"regexp"
+	"sort"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -31,18 +32,54 @@ var (
 	_ = (*url.URL)(nil)
 	_ = (*mail.Address)(nil)
 	_ = anypb.Any{}
+	_ = sort.Sort
 )
 
 // Validate checks the field values on GetInfoRequest with the rules defined in
-// the proto definition for this message. If any rules are violated, an error
-// is returned.
+// the proto definition for this message. If any rules are violated, the first
+// error encountered is returned, or nil if there are no violations.
 func (m *GetInfoRequest) Validate() error {
+	return m.validate(false)
+}
+
+// ValidateAll checks the field values on GetInfoRequest with the rules defined
+// in the proto definition for this message. If any rules are violated, the
+// result is a list of violation errors wrapped in GetInfoRequestMultiError,
+// or nil if none found.
+func (m *GetInfoRequest) ValidateAll() error {
+	return m.validate(true)
+}
+
+func (m *GetInfoRequest) validate(all bool) error {
 	if m == nil {
 		return nil
 	}
 
+	var errors []error
+
+	if len(errors) > 0 {
+		return GetInfoRequestMultiError(errors)
+	}
+
 	return nil
 }
+
+// GetInfoRequestMultiError is an error wrapping multiple validation errors
+// returned by GetInfoRequest.ValidateAll() if the designated constraints
+// aren't met.
+type GetInfoRequestMultiError []error
+
+// Error returns a concatenation of all the error messages it wraps.
+func (m GetInfoRequestMultiError) Error() string {
+	msgs := make([]string, 0, len(m))
+	for _, err := range m {
+		msgs = append(msgs, err.Error())
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// AllErrors returns a list of validation violation errors.
+func (m GetInfoRequestMultiError) AllErrors() []error { return m }
 
 // GetInfoRequestValidationError is the validation error returned by
 // GetInfoRequest.Validate if the designated constraints aren't met.
@@ -99,12 +136,26 @@ var _ interface {
 } = GetInfoRequestValidationError{}
 
 // Validate checks the field values on GetInfoResponse with the rules defined
-// in the proto definition for this message. If any rules are violated, an
-// error is returned.
+// in the proto definition for this message. If any rules are violated, the
+// first error encountered is returned, or nil if there are no violations.
 func (m *GetInfoResponse) Validate() error {
+	return m.validate(false)
+}
+
+// ValidateAll checks the field values on GetInfoResponse with the rules
+// defined in the proto definition for this message. If any rules are
+// violated, the result is a list of violation errors wrapped in
+// GetInfoResponseMultiError, or nil if none found.
+func (m *GetInfoResponse) ValidateAll() error {
+	return m.validate(true)
+}
+
+func (m *GetInfoResponse) validate(all bool) error {
 	if m == nil {
 		return nil
 	}
+
+	var errors []error
 
 	// no validation rules for NodeKey
 
@@ -114,8 +165,29 @@ func (m *GetInfoResponse) Validate() error {
 
 	// no validation rules for Version
 
+	if len(errors) > 0 {
+		return GetInfoResponseMultiError(errors)
+	}
+
 	return nil
 }
+
+// GetInfoResponseMultiError is an error wrapping multiple validation errors
+// returned by GetInfoResponse.ValidateAll() if the designated constraints
+// aren't met.
+type GetInfoResponseMultiError []error
+
+// Error returns a concatenation of all the error messages it wraps.
+func (m GetInfoResponseMultiError) Error() string {
+	msgs := make([]string, 0, len(m))
+	for _, err := range m {
+		msgs = append(msgs, err.Error())
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// AllErrors returns a list of validation violation errors.
+func (m GetInfoResponseMultiError) AllErrors() []error { return m }
 
 // GetInfoResponseValidationError is the validation error returned by
 // GetInfoResponse.Validate if the designated constraints aren't met.
@@ -173,14 +245,49 @@ var _ interface {
 
 // Validate checks the field values on ClearLimitsRequest with the rules
 // defined in the proto definition for this message. If any rules are
-// violated, an error is returned.
+// violated, the first error encountered is returned, or nil if there are no violations.
 func (m *ClearLimitsRequest) Validate() error {
+	return m.validate(false)
+}
+
+// ValidateAll checks the field values on ClearLimitsRequest with the rules
+// defined in the proto definition for this message. If any rules are
+// violated, the result is a list of violation errors wrapped in
+// ClearLimitsRequestMultiError, or nil if none found.
+func (m *ClearLimitsRequest) ValidateAll() error {
+	return m.validate(true)
+}
+
+func (m *ClearLimitsRequest) validate(all bool) error {
 	if m == nil {
 		return nil
 	}
 
+	var errors []error
+
+	if len(errors) > 0 {
+		return ClearLimitsRequestMultiError(errors)
+	}
+
 	return nil
 }
+
+// ClearLimitsRequestMultiError is an error wrapping multiple validation errors
+// returned by ClearLimitsRequest.ValidateAll() if the designated constraints
+// aren't met.
+type ClearLimitsRequestMultiError []error
+
+// Error returns a concatenation of all the error messages it wraps.
+func (m ClearLimitsRequestMultiError) Error() string {
+	msgs := make([]string, 0, len(m))
+	for _, err := range m {
+		msgs = append(msgs, err.Error())
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// AllErrors returns a list of validation violation errors.
+func (m ClearLimitsRequestMultiError) AllErrors() []error { return m }
 
 // ClearLimitsRequestValidationError is the validation error returned by
 // ClearLimitsRequest.Validate if the designated constraints aren't met.
@@ -240,14 +347,49 @@ var _ interface {
 
 // Validate checks the field values on ClearLimitsResponse with the rules
 // defined in the proto definition for this message. If any rules are
-// violated, an error is returned.
+// violated, the first error encountered is returned, or nil if there are no violations.
 func (m *ClearLimitsResponse) Validate() error {
+	return m.validate(false)
+}
+
+// ValidateAll checks the field values on ClearLimitsResponse with the rules
+// defined in the proto definition for this message. If any rules are
+// violated, the result is a list of violation errors wrapped in
+// ClearLimitsResponseMultiError, or nil if none found.
+func (m *ClearLimitsResponse) ValidateAll() error {
+	return m.validate(true)
+}
+
+func (m *ClearLimitsResponse) validate(all bool) error {
 	if m == nil {
 		return nil
 	}
 
+	var errors []error
+
+	if len(errors) > 0 {
+		return ClearLimitsResponseMultiError(errors)
+	}
+
 	return nil
 }
+
+// ClearLimitsResponseMultiError is an error wrapping multiple validation
+// errors returned by ClearLimitsResponse.ValidateAll() if the designated
+// constraints aren't met.
+type ClearLimitsResponseMultiError []error
+
+// Error returns a concatenation of all the error messages it wraps.
+func (m ClearLimitsResponseMultiError) Error() string {
+	msgs := make([]string, 0, len(m))
+	for _, err := range m {
+		msgs = append(msgs, err.Error())
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// AllErrors returns a list of validation violation errors.
+func (m ClearLimitsResponseMultiError) AllErrors() []error { return m }
 
 // ClearLimitsResponseValidationError is the validation error returned by
 // ClearLimitsResponse.Validate if the designated constraints aren't met.
@@ -307,31 +449,95 @@ var _ interface {
 
 // Validate checks the field values on UpdateLimitsRequest with the rules
 // defined in the proto definition for this message. If any rules are
-// violated, an error is returned.
+// violated, the first error encountered is returned, or nil if there are no violations.
 func (m *UpdateLimitsRequest) Validate() error {
+	return m.validate(false)
+}
+
+// ValidateAll checks the field values on UpdateLimitsRequest with the rules
+// defined in the proto definition for this message. If any rules are
+// violated, the result is a list of violation errors wrapped in
+// UpdateLimitsRequestMultiError, or nil if none found.
+func (m *UpdateLimitsRequest) ValidateAll() error {
+	return m.validate(true)
+}
+
+func (m *UpdateLimitsRequest) validate(all bool) error {
 	if m == nil {
 		return nil
 	}
 
-	for key, val := range m.GetLimits() {
-		_ = val
+	var errors []error
 
-		// no validation rules for Limits[key]
+	{
+		sorted_keys := make([]string, len(m.GetLimits()))
+		i := 0
+		for key := range m.GetLimits() {
+			sorted_keys[i] = key
+			i++
+		}
+		sort.Slice(sorted_keys, func(i, j int) bool { return sorted_keys[i] < sorted_keys[j] })
+		for _, key := range sorted_keys {
+			val := m.GetLimits()[key]
+			_ = val
 
-		if v, ok := interface{}(val).(interface{ Validate() error }); ok {
-			if err := v.Validate(); err != nil {
-				return UpdateLimitsRequestValidationError{
-					field:  fmt.Sprintf("Limits[%v]", key),
-					reason: "embedded message failed validation",
-					cause:  err,
+			// no validation rules for Limits[key]
+
+			if all {
+				switch v := interface{}(val).(type) {
+				case interface{ ValidateAll() error }:
+					if err := v.ValidateAll(); err != nil {
+						errors = append(errors, UpdateLimitsRequestValidationError{
+							field:  fmt.Sprintf("Limits[%v]", key),
+							reason: "embedded message failed validation",
+							cause:  err,
+						})
+					}
+				case interface{ Validate() error }:
+					if err := v.Validate(); err != nil {
+						errors = append(errors, UpdateLimitsRequestValidationError{
+							field:  fmt.Sprintf("Limits[%v]", key),
+							reason: "embedded message failed validation",
+							cause:  err,
+						})
+					}
+				}
+			} else if v, ok := interface{}(val).(interface{ Validate() error }); ok {
+				if err := v.Validate(); err != nil {
+					return UpdateLimitsRequestValidationError{
+						field:  fmt.Sprintf("Limits[%v]", key),
+						reason: "embedded message failed validation",
+						cause:  err,
+					}
 				}
 			}
-		}
 
+		}
+	}
+
+	if len(errors) > 0 {
+		return UpdateLimitsRequestMultiError(errors)
 	}
 
 	return nil
 }
+
+// UpdateLimitsRequestMultiError is an error wrapping multiple validation
+// errors returned by UpdateLimitsRequest.ValidateAll() if the designated
+// constraints aren't met.
+type UpdateLimitsRequestMultiError []error
+
+// Error returns a concatenation of all the error messages it wraps.
+func (m UpdateLimitsRequestMultiError) Error() string {
+	msgs := make([]string, 0, len(m))
+	for _, err := range m {
+		msgs = append(msgs, err.Error())
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// AllErrors returns a list of validation violation errors.
+func (m UpdateLimitsRequestMultiError) AllErrors() []error { return m }
 
 // UpdateLimitsRequestValidationError is the validation error returned by
 // UpdateLimitsRequest.Validate if the designated constraints aren't met.
@@ -391,14 +597,49 @@ var _ interface {
 
 // Validate checks the field values on UpdateLimitsResponse with the rules
 // defined in the proto definition for this message. If any rules are
-// violated, an error is returned.
+// violated, the first error encountered is returned, or nil if there are no violations.
 func (m *UpdateLimitsResponse) Validate() error {
+	return m.validate(false)
+}
+
+// ValidateAll checks the field values on UpdateLimitsResponse with the rules
+// defined in the proto definition for this message. If any rules are
+// violated, the result is a list of violation errors wrapped in
+// UpdateLimitsResponseMultiError, or nil if none found.
+func (m *UpdateLimitsResponse) ValidateAll() error {
+	return m.validate(true)
+}
+
+func (m *UpdateLimitsResponse) validate(all bool) error {
 	if m == nil {
 		return nil
 	}
 
+	var errors []error
+
+	if len(errors) > 0 {
+		return UpdateLimitsResponseMultiError(errors)
+	}
+
 	return nil
 }
+
+// UpdateLimitsResponseMultiError is an error wrapping multiple validation
+// errors returned by UpdateLimitsResponse.ValidateAll() if the designated
+// constraints aren't met.
+type UpdateLimitsResponseMultiError []error
+
+// Error returns a concatenation of all the error messages it wraps.
+func (m UpdateLimitsResponseMultiError) Error() string {
+	msgs := make([]string, 0, len(m))
+	for _, err := range m {
+		msgs = append(msgs, err.Error())
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// AllErrors returns a list of validation violation errors.
+func (m UpdateLimitsResponseMultiError) AllErrors() []error { return m }
 
 // UpdateLimitsResponseValidationError is the validation error returned by
 // UpdateLimitsResponse.Validate if the designated constraints aren't met.
@@ -458,13 +699,46 @@ var _ interface {
 
 // Validate checks the field values on UpdateDefaultLimitRequest with the rules
 // defined in the proto definition for this message. If any rules are
-// violated, an error is returned.
+// violated, the first error encountered is returned, or nil if there are no violations.
 func (m *UpdateDefaultLimitRequest) Validate() error {
+	return m.validate(false)
+}
+
+// ValidateAll checks the field values on UpdateDefaultLimitRequest with the
+// rules defined in the proto definition for this message. If any rules are
+// violated, the result is a list of violation errors wrapped in
+// UpdateDefaultLimitRequestMultiError, or nil if none found.
+func (m *UpdateDefaultLimitRequest) ValidateAll() error {
+	return m.validate(true)
+}
+
+func (m *UpdateDefaultLimitRequest) validate(all bool) error {
 	if m == nil {
 		return nil
 	}
 
-	if v, ok := interface{}(m.GetLimit()).(interface{ Validate() error }); ok {
+	var errors []error
+
+	if all {
+		switch v := interface{}(m.GetLimit()).(type) {
+		case interface{ ValidateAll() error }:
+			if err := v.ValidateAll(); err != nil {
+				errors = append(errors, UpdateDefaultLimitRequestValidationError{
+					field:  "Limit",
+					reason: "embedded message failed validation",
+					cause:  err,
+				})
+			}
+		case interface{ Validate() error }:
+			if err := v.Validate(); err != nil {
+				errors = append(errors, UpdateDefaultLimitRequestValidationError{
+					field:  "Limit",
+					reason: "embedded message failed validation",
+					cause:  err,
+				})
+			}
+		}
+	} else if v, ok := interface{}(m.GetLimit()).(interface{ Validate() error }); ok {
 		if err := v.Validate(); err != nil {
 			return UpdateDefaultLimitRequestValidationError{
 				field:  "Limit",
@@ -474,8 +748,29 @@ func (m *UpdateDefaultLimitRequest) Validate() error {
 		}
 	}
 
+	if len(errors) > 0 {
+		return UpdateDefaultLimitRequestMultiError(errors)
+	}
+
 	return nil
 }
+
+// UpdateDefaultLimitRequestMultiError is an error wrapping multiple validation
+// errors returned by UpdateDefaultLimitRequest.ValidateAll() if the
+// designated constraints aren't met.
+type UpdateDefaultLimitRequestMultiError []error
+
+// Error returns a concatenation of all the error messages it wraps.
+func (m UpdateDefaultLimitRequestMultiError) Error() string {
+	msgs := make([]string, 0, len(m))
+	for _, err := range m {
+		msgs = append(msgs, err.Error())
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// AllErrors returns a list of validation violation errors.
+func (m UpdateDefaultLimitRequestMultiError) AllErrors() []error { return m }
 
 // UpdateDefaultLimitRequestValidationError is the validation error returned by
 // UpdateDefaultLimitRequest.Validate if the designated constraints aren't met.
@@ -535,14 +830,49 @@ var _ interface {
 
 // Validate checks the field values on UpdateDefaultLimitResponse with the
 // rules defined in the proto definition for this message. If any rules are
-// violated, an error is returned.
+// violated, the first error encountered is returned, or nil if there are no violations.
 func (m *UpdateDefaultLimitResponse) Validate() error {
+	return m.validate(false)
+}
+
+// ValidateAll checks the field values on UpdateDefaultLimitResponse with the
+// rules defined in the proto definition for this message. If any rules are
+// violated, the result is a list of violation errors wrapped in
+// UpdateDefaultLimitResponseMultiError, or nil if none found.
+func (m *UpdateDefaultLimitResponse) ValidateAll() error {
+	return m.validate(true)
+}
+
+func (m *UpdateDefaultLimitResponse) validate(all bool) error {
 	if m == nil {
 		return nil
 	}
 
+	var errors []error
+
+	if len(errors) > 0 {
+		return UpdateDefaultLimitResponseMultiError(errors)
+	}
+
 	return nil
 }
+
+// UpdateDefaultLimitResponseMultiError is an error wrapping multiple
+// validation errors returned by UpdateDefaultLimitResponse.ValidateAll() if
+// the designated constraints aren't met.
+type UpdateDefaultLimitResponseMultiError []error
+
+// Error returns a concatenation of all the error messages it wraps.
+func (m UpdateDefaultLimitResponseMultiError) Error() string {
+	msgs := make([]string, 0, len(m))
+	for _, err := range m {
+		msgs = append(msgs, err.Error())
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// AllErrors returns a list of validation violation errors.
+func (m UpdateDefaultLimitResponseMultiError) AllErrors() []error { return m }
 
 // UpdateDefaultLimitResponseValidationError is the validation error returned
 // by UpdateDefaultLimitResponse.Validate if the designated constraints aren't met.
@@ -601,15 +931,50 @@ var _ interface {
 } = UpdateDefaultLimitResponseValidationError{}
 
 // Validate checks the field values on ListLimitsRequest with the rules defined
-// in the proto definition for this message. If any rules are violated, an
-// error is returned.
+// in the proto definition for this message. If any rules are violated, the
+// first error encountered is returned, or nil if there are no violations.
 func (m *ListLimitsRequest) Validate() error {
+	return m.validate(false)
+}
+
+// ValidateAll checks the field values on ListLimitsRequest with the rules
+// defined in the proto definition for this message. If any rules are
+// violated, the result is a list of violation errors wrapped in
+// ListLimitsRequestMultiError, or nil if none found.
+func (m *ListLimitsRequest) ValidateAll() error {
+	return m.validate(true)
+}
+
+func (m *ListLimitsRequest) validate(all bool) error {
 	if m == nil {
 		return nil
 	}
 
+	var errors []error
+
+	if len(errors) > 0 {
+		return ListLimitsRequestMultiError(errors)
+	}
+
 	return nil
 }
+
+// ListLimitsRequestMultiError is an error wrapping multiple validation errors
+// returned by ListLimitsRequest.ValidateAll() if the designated constraints
+// aren't met.
+type ListLimitsRequestMultiError []error
+
+// Error returns a concatenation of all the error messages it wraps.
+func (m ListLimitsRequestMultiError) Error() string {
+	msgs := make([]string, 0, len(m))
+	for _, err := range m {
+		msgs = append(msgs, err.Error())
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// AllErrors returns a list of validation violation errors.
+func (m ListLimitsRequestMultiError) AllErrors() []error { return m }
 
 // ListLimitsRequestValidationError is the validation error returned by
 // ListLimitsRequest.Validate if the designated constraints aren't met.
@@ -669,16 +1034,49 @@ var _ interface {
 
 // Validate checks the field values on ListLimitsResponse with the rules
 // defined in the proto definition for this message. If any rules are
-// violated, an error is returned.
+// violated, the first error encountered is returned, or nil if there are no violations.
 func (m *ListLimitsResponse) Validate() error {
+	return m.validate(false)
+}
+
+// ValidateAll checks the field values on ListLimitsResponse with the rules
+// defined in the proto definition for this message. If any rules are
+// violated, the result is a list of violation errors wrapped in
+// ListLimitsResponseMultiError, or nil if none found.
+func (m *ListLimitsResponse) ValidateAll() error {
+	return m.validate(true)
+}
+
+func (m *ListLimitsResponse) validate(all bool) error {
 	if m == nil {
 		return nil
 	}
 
+	var errors []error
+
 	for idx, item := range m.GetLimits() {
 		_, _ = idx, item
 
-		if v, ok := interface{}(item).(interface{ Validate() error }); ok {
+		if all {
+			switch v := interface{}(item).(type) {
+			case interface{ ValidateAll() error }:
+				if err := v.ValidateAll(); err != nil {
+					errors = append(errors, ListLimitsResponseValidationError{
+						field:  fmt.Sprintf("Limits[%v]", idx),
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			case interface{ Validate() error }:
+				if err := v.Validate(); err != nil {
+					errors = append(errors, ListLimitsResponseValidationError{
+						field:  fmt.Sprintf("Limits[%v]", idx),
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			}
+		} else if v, ok := interface{}(item).(interface{ Validate() error }); ok {
 			if err := v.Validate(); err != nil {
 				return ListLimitsResponseValidationError{
 					field:  fmt.Sprintf("Limits[%v]", idx),
@@ -690,7 +1088,26 @@ func (m *ListLimitsResponse) Validate() error {
 
 	}
 
-	if v, ok := interface{}(m.GetDefaultLimit()).(interface{ Validate() error }); ok {
+	if all {
+		switch v := interface{}(m.GetDefaultLimit()).(type) {
+		case interface{ ValidateAll() error }:
+			if err := v.ValidateAll(); err != nil {
+				errors = append(errors, ListLimitsResponseValidationError{
+					field:  "DefaultLimit",
+					reason: "embedded message failed validation",
+					cause:  err,
+				})
+			}
+		case interface{ Validate() error }:
+			if err := v.Validate(); err != nil {
+				errors = append(errors, ListLimitsResponseValidationError{
+					field:  "DefaultLimit",
+					reason: "embedded message failed validation",
+					cause:  err,
+				})
+			}
+		}
+	} else if v, ok := interface{}(m.GetDefaultLimit()).(interface{ Validate() error }); ok {
 		if err := v.Validate(); err != nil {
 			return ListLimitsResponseValidationError{
 				field:  "DefaultLimit",
@@ -700,8 +1117,29 @@ func (m *ListLimitsResponse) Validate() error {
 		}
 	}
 
+	if len(errors) > 0 {
+		return ListLimitsResponseMultiError(errors)
+	}
+
 	return nil
 }
+
+// ListLimitsResponseMultiError is an error wrapping multiple validation errors
+// returned by ListLimitsResponse.ValidateAll() if the designated constraints
+// aren't met.
+type ListLimitsResponseMultiError []error
+
+// Error returns a concatenation of all the error messages it wraps.
+func (m ListLimitsResponseMultiError) Error() string {
+	msgs := make([]string, 0, len(m))
+	for _, err := range m {
+		msgs = append(msgs, err.Error())
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// AllErrors returns a list of validation violation errors.
+func (m ListLimitsResponseMultiError) AllErrors() []error { return m }
 
 // ListLimitsResponseValidationError is the validation error returned by
 // ListLimitsResponse.Validate if the designated constraints aren't met.
@@ -760,17 +1198,51 @@ var _ interface {
 } = ListLimitsResponseValidationError{}
 
 // Validate checks the field values on NodeLimit with the rules defined in the
-// proto definition for this message. If any rules are violated, an error is returned.
+// proto definition for this message. If any rules are violated, the first
+// error encountered is returned, or nil if there are no violations.
 func (m *NodeLimit) Validate() error {
+	return m.validate(false)
+}
+
+// ValidateAll checks the field values on NodeLimit with the rules defined in
+// the proto definition for this message. If any rules are violated, the
+// result is a list of violation errors wrapped in NodeLimitMultiError, or nil
+// if none found.
+func (m *NodeLimit) ValidateAll() error {
+	return m.validate(true)
+}
+
+func (m *NodeLimit) validate(all bool) error {
 	if m == nil {
 		return nil
 	}
+
+	var errors []error
 
 	// no validation rules for Node
 
 	// no validation rules for Alias
 
-	if v, ok := interface{}(m.GetLimit()).(interface{ Validate() error }); ok {
+	if all {
+		switch v := interface{}(m.GetLimit()).(type) {
+		case interface{ ValidateAll() error }:
+			if err := v.ValidateAll(); err != nil {
+				errors = append(errors, NodeLimitValidationError{
+					field:  "Limit",
+					reason: "embedded message failed validation",
+					cause:  err,
+				})
+			}
+		case interface{ Validate() error }:
+			if err := v.Validate(); err != nil {
+				errors = append(errors, NodeLimitValidationError{
+					field:  "Limit",
+					reason: "embedded message failed validation",
+					cause:  err,
+				})
+			}
+		}
+	} else if v, ok := interface{}(m.GetLimit()).(interface{ Validate() error }); ok {
 		if err := v.Validate(); err != nil {
 			return NodeLimitValidationError{
 				field:  "Limit",
@@ -780,7 +1252,26 @@ func (m *NodeLimit) Validate() error {
 		}
 	}
 
-	if v, ok := interface{}(m.GetCounter_1H()).(interface{ Validate() error }); ok {
+	if all {
+		switch v := interface{}(m.GetCounter_1H()).(type) {
+		case interface{ ValidateAll() error }:
+			if err := v.ValidateAll(); err != nil {
+				errors = append(errors, NodeLimitValidationError{
+					field:  "Counter_1H",
+					reason: "embedded message failed validation",
+					cause:  err,
+				})
+			}
+		case interface{ Validate() error }:
+			if err := v.Validate(); err != nil {
+				errors = append(errors, NodeLimitValidationError{
+					field:  "Counter_1H",
+					reason: "embedded message failed validation",
+					cause:  err,
+				})
+			}
+		}
+	} else if v, ok := interface{}(m.GetCounter_1H()).(interface{ Validate() error }); ok {
 		if err := v.Validate(); err != nil {
 			return NodeLimitValidationError{
 				field:  "Counter_1H",
@@ -790,7 +1281,26 @@ func (m *NodeLimit) Validate() error {
 		}
 	}
 
-	if v, ok := interface{}(m.GetCounter_24H()).(interface{ Validate() error }); ok {
+	if all {
+		switch v := interface{}(m.GetCounter_24H()).(type) {
+		case interface{ ValidateAll() error }:
+			if err := v.ValidateAll(); err != nil {
+				errors = append(errors, NodeLimitValidationError{
+					field:  "Counter_24H",
+					reason: "embedded message failed validation",
+					cause:  err,
+				})
+			}
+		case interface{ Validate() error }:
+			if err := v.Validate(); err != nil {
+				errors = append(errors, NodeLimitValidationError{
+					field:  "Counter_24H",
+					reason: "embedded message failed validation",
+					cause:  err,
+				})
+			}
+		}
+	} else if v, ok := interface{}(m.GetCounter_24H()).(interface{ Validate() error }); ok {
 		if err := v.Validate(); err != nil {
 			return NodeLimitValidationError{
 				field:  "Counter_24H",
@@ -804,8 +1314,28 @@ func (m *NodeLimit) Validate() error {
 
 	// no validation rules for PendingHtlcCount
 
+	if len(errors) > 0 {
+		return NodeLimitMultiError(errors)
+	}
+
 	return nil
 }
+
+// NodeLimitMultiError is an error wrapping multiple validation errors returned
+// by NodeLimit.ValidateAll() if the designated constraints aren't met.
+type NodeLimitMultiError []error
+
+// Error returns a concatenation of all the error messages it wraps.
+func (m NodeLimitMultiError) Error() string {
+	msgs := make([]string, 0, len(m))
+	for _, err := range m {
+		msgs = append(msgs, err.Error())
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// AllErrors returns a list of validation violation errors.
+func (m NodeLimitMultiError) AllErrors() []error { return m }
 
 // NodeLimitValidationError is the validation error returned by
 // NodeLimit.Validate if the designated constraints aren't met.
@@ -862,11 +1392,25 @@ var _ interface {
 } = NodeLimitValidationError{}
 
 // Validate checks the field values on Limit with the rules defined in the
-// proto definition for this message. If any rules are violated, an error is returned.
+// proto definition for this message. If any rules are violated, the first
+// error encountered is returned, or nil if there are no violations.
 func (m *Limit) Validate() error {
+	return m.validate(false)
+}
+
+// ValidateAll checks the field values on Limit with the rules defined in the
+// proto definition for this message. If any rules are violated, the result is
+// a list of violation errors wrapped in LimitMultiError, or nil if none found.
+func (m *Limit) ValidateAll() error {
+	return m.validate(true)
+}
+
+func (m *Limit) validate(all bool) error {
 	if m == nil {
 		return nil
 	}
+
+	var errors []error
 
 	// no validation rules for MaxHourlyRate
 
@@ -874,8 +1418,30 @@ func (m *Limit) Validate() error {
 
 	// no validation rules for Mode
 
+	// no validation rules for MinLocalBalancePercent
+
+	if len(errors) > 0 {
+		return LimitMultiError(errors)
+	}
+
 	return nil
 }
+
+// LimitMultiError is an error wrapping multiple validation errors returned by
+// Limit.ValidateAll() if the designated constraints aren't met.
+type LimitMultiError []error
+
+// Error returns a concatenation of all the error messages it wraps.
+func (m LimitMultiError) Error() string {
+	msgs := make([]string, 0, len(m))
+	for _, err := range m {
+		msgs = append(msgs, err.Error())
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// AllErrors returns a list of validation violation errors.
+func (m LimitMultiError) AllErrors() []error { return m }
 
 // LimitValidationError is the validation error returned by Limit.Validate if
 // the designated constraints aren't met.
@@ -932,11 +1498,25 @@ var _ interface {
 } = LimitValidationError{}
 
 // Validate checks the field values on Counter with the rules defined in the
-// proto definition for this message. If any rules are violated, an error is returned.
+// proto definition for this message. If any rules are violated, the first
+// error encountered is returned, or nil if there are no violations.
 func (m *Counter) Validate() error {
+	return m.validate(false)
+}
+
+// ValidateAll checks the field values on Counter with the rules defined in the
+// proto definition for this message. If any rules are violated, the result is
+// a list of violation errors wrapped in CounterMultiError, or nil if none found.
+func (m *Counter) ValidateAll() error {
+	return m.validate(true)
+}
+
+func (m *Counter) validate(all bool) error {
 	if m == nil {
 		return nil
 	}
+
+	var errors []error
 
 	// no validation rules for Fail
 
@@ -944,8 +1524,28 @@ func (m *Counter) Validate() error {
 
 	// no validation rules for Reject
 
+	if len(errors) > 0 {
+		return CounterMultiError(errors)
+	}
+
 	return nil
 }
+
+// CounterMultiError is an error wrapping multiple validation errors returned
+// by Counter.ValidateAll() if the designated constraints aren't met.
+type CounterMultiError []error
+
+// Error returns a concatenation of all the error messages it wraps.
+func (m CounterMultiError) Error() string {
+	msgs := make([]string, 0, len(m))
+	for _, err := range m {
+		msgs = append(msgs, err.Error())
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// AllErrors returns a list of validation violation errors.
+func (m CounterMultiError) AllErrors() []error { return m }
 
 // CounterValidationError is the validation error returned by Counter.Validate
 // if the designated constraints aren't met.
@@ -1003,18 +1603,53 @@ var _ interface {
 
 // Validate checks the field values on ListForwardingHistoryRequest with the
 // rules defined in the proto definition for this message. If any rules are
-// violated, an error is returned.
+// violated, the first error encountered is returned, or nil if there are no violations.
 func (m *ListForwardingHistoryRequest) Validate() error {
+	return m.validate(false)
+}
+
+// ValidateAll checks the field values on ListForwardingHistoryRequest with the
+// rules defined in the proto definition for this message. If any rules are
+// violated, the result is a list of violation errors wrapped in
+// ListForwardingHistoryRequestMultiError, or nil if none found.
+func (m *ListForwardingHistoryRequest) ValidateAll() error {
+	return m.validate(true)
+}
+
+func (m *ListForwardingHistoryRequest) validate(all bool) error {
 	if m == nil {
 		return nil
 	}
+
+	var errors []error
 
 	// no validation rules for AddStartTimeNs
 
 	// no validation rules for AddEndTimeNs
 
+	if len(errors) > 0 {
+		return ListForwardingHistoryRequestMultiError(errors)
+	}
+
 	return nil
 }
+
+// ListForwardingHistoryRequestMultiError is an error wrapping multiple
+// validation errors returned by ListForwardingHistoryRequest.ValidateAll() if
+// the designated constraints aren't met.
+type ListForwardingHistoryRequestMultiError []error
+
+// Error returns a concatenation of all the error messages it wraps.
+func (m ListForwardingHistoryRequestMultiError) Error() string {
+	msgs := make([]string, 0, len(m))
+	for _, err := range m {
+		msgs = append(msgs, err.Error())
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// AllErrors returns a list of validation violation errors.
+func (m ListForwardingHistoryRequestMultiError) AllErrors() []error { return m }
 
 // ListForwardingHistoryRequestValidationError is the validation error returned
 // by ListForwardingHistoryRequest.Validate if the designated constraints
@@ -1075,16 +1710,49 @@ var _ interface {
 
 // Validate checks the field values on ListForwardingHistoryResponse with the
 // rules defined in the proto definition for this message. If any rules are
-// violated, an error is returned.
+// violated, the first error encountered is returned, or nil if there are no violations.
 func (m *ListForwardingHistoryResponse) Validate() error {
+	return m.validate(false)
+}
+
+// ValidateAll checks the field values on ListForwardingHistoryResponse with
+// the rules defined in the proto definition for this message. If any rules
+// are violated, the result is a list of violation errors wrapped in
+// ListForwardingHistoryResponseMultiError, or nil if none found.
+func (m *ListForwardingHistoryResponse) ValidateAll() error {
+	return m.validate(true)
+}
+
+func (m *ListForwardingHistoryResponse) validate(all bool) error {
 	if m == nil {
 		return nil
 	}
 
+	var errors []error
+
 	for idx, item := range m.GetForwards() {
 		_, _ = idx, item
 
-		if v, ok := interface{}(item).(interface{ Validate() error }); ok {
+		if all {
+			switch v := interface{}(item).(type) {
+			case interface{ ValidateAll() error }:
+				if err := v.ValidateAll(); err != nil {
+					errors = append(errors, ListForwardingHistoryResponseValidationError{
+						field:  fmt.Sprintf("Forwards[%v]", idx),
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			case interface{ Validate() error }:
+				if err := v.Validate(); err != nil {
+					errors = append(errors, ListForwardingHistoryResponseValidationError{
+						field:  fmt.Sprintf("Forwards[%v]", idx),
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			}
+		} else if v, ok := interface{}(item).(interface{ Validate() error }); ok {
 			if err := v.Validate(); err != nil {
 				return ListForwardingHistoryResponseValidationError{
 					field:  fmt.Sprintf("Forwards[%v]", idx),
@@ -1096,8 +1764,29 @@ func (m *ListForwardingHistoryResponse) Validate() error {
 
 	}
 
+	if len(errors) > 0 {
+		return ListForwardingHistoryResponseMultiError(errors)
+	}
+
 	return nil
 }
+
+// ListForwardingHistoryResponseMultiError is an error wrapping multiple
+// validation errors returned by ListForwardingHistoryResponse.ValidateAll()
+// if the designated constraints aren't met.
+type ListForwardingHistoryResponseMultiError []error
+
+// Error returns a concatenation of all the error messages it wraps.
+func (m ListForwardingHistoryResponseMultiError) Error() string {
+	msgs := make([]string, 0, len(m))
+	for _, err := range m {
+		msgs = append(msgs, err.Error())
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// AllErrors returns a list of validation violation errors.
+func (m ListForwardingHistoryResponseMultiError) AllErrors() []error { return m }
 
 // ListForwardingHistoryResponseValidationError is the validation error
 // returned by ListForwardingHistoryResponse.Validate if the designated
@@ -1157,18 +1846,53 @@ var _ interface {
 } = ListForwardingHistoryResponseValidationError{}
 
 // Validate checks the field values on CircuitKey with the rules defined in the
-// proto definition for this message. If any rules are violated, an error is returned.
+// proto definition for this message. If any rules are violated, the first
+// error encountered is returned, or nil if there are no violations.
 func (m *CircuitKey) Validate() error {
+	return m.validate(false)
+}
+
+// ValidateAll checks the field values on CircuitKey with the rules defined in
+// the proto definition for this message. If any rules are violated, the
+// result is a list of violation errors wrapped in CircuitKeyMultiError, or
+// nil if none found.
+func (m *CircuitKey) ValidateAll() error {
+	return m.validate(true)
+}
+
+func (m *CircuitKey) validate(all bool) error {
 	if m == nil {
 		return nil
 	}
+
+	var errors []error
 
 	// no validation rules for ShortChannelId
 
 	// no validation rules for HtlcIndex
 
+	if len(errors) > 0 {
+		return CircuitKeyMultiError(errors)
+	}
+
 	return nil
 }
+
+// CircuitKeyMultiError is an error wrapping multiple validation errors
+// returned by CircuitKey.ValidateAll() if the designated constraints aren't met.
+type CircuitKeyMultiError []error
+
+// Error returns a concatenation of all the error messages it wraps.
+func (m CircuitKeyMultiError) Error() string {
+	msgs := make([]string, 0, len(m))
+	for _, err := range m {
+		msgs = append(msgs, err.Error())
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// AllErrors returns a list of validation violation errors.
+func (m CircuitKeyMultiError) AllErrors() []error { return m }
 
 // CircuitKeyValidationError is the validation error returned by
 // CircuitKey.Validate if the designated constraints aren't met.
@@ -1225,11 +1949,25 @@ var _ interface {
 } = CircuitKeyValidationError{}
 
 // Validate checks the field values on Forward with the rules defined in the
-// proto definition for this message. If any rules are violated, an error is returned.
+// proto definition for this message. If any rules are violated, the first
+// error encountered is returned, or nil if there are no violations.
 func (m *Forward) Validate() error {
+	return m.validate(false)
+}
+
+// ValidateAll checks the field values on Forward with the rules defined in the
+// proto definition for this message. If any rules are violated, the result is
+// a list of violation errors wrapped in ForwardMultiError, or nil if none found.
+func (m *Forward) ValidateAll() error {
+	return m.validate(true)
+}
+
+func (m *Forward) validate(all bool) error {
 	if m == nil {
 		return nil
 	}
+
+	var errors []error
 
 	// no validation rules for AddTimeNs
 
@@ -1243,7 +1981,26 @@ func (m *Forward) Validate() error {
 
 	// no validation rules for IncomingPeer
 
-	if v, ok := interface{}(m.GetIncomingCircuit()).(interface{ Validate() error }); ok {
+	if all {
+		switch v := interface{}(m.GetIncomingCircuit()).(type) {
+		case interface{ ValidateAll() error }:
+			if err := v.ValidateAll(); err != nil {
+				errors = append(errors, ForwardValidationError{
+					field:  "IncomingCircuit",
+					reason: "embedded message failed validation",
+					cause:  err,
+				})
+			}
+		case interface{ Validate() error }:
+			if err := v.Validate(); err != nil {
+				errors = append(errors, ForwardValidationError{
+					field:  "IncomingCircuit",
+					reason: "embedded message failed validation",
+					cause:  err,
+				})
+			}
+		}
+	} else if v, ok := interface{}(m.GetIncomingCircuit()).(interface{ Validate() error }); ok {
 		if err := v.Validate(); err != nil {
 			return ForwardValidationError{
 				field:  "IncomingCircuit",
@@ -1255,7 +2012,26 @@ func (m *Forward) Validate() error {
 
 	// no validation rules for OutgoingPeer
 
-	if v, ok := interface{}(m.GetOutgoingCircuit()).(interface{ Validate() error }); ok {
+	if all {
+		switch v := interface{}(m.GetOutgoingCircuit()).(type) {
+		case interface{ ValidateAll() error }:
+			if err := v.ValidateAll(); err != nil {
+				errors = append(errors, ForwardValidationError{
+					field:  "OutgoingCircuit",
+					reason: "embedded message failed validation",
+					cause:  err,
+				})
+			}
+		case interface{ Validate() error }:
+			if err := v.Validate(); err != nil {
+				errors = append(errors, ForwardValidationError{
+					field:  "OutgoingCircuit",
+					reason: "embedded message failed validation",
+					cause:  err,
+				})
+			}
+		}
+	} else if v, ok := interface{}(m.GetOutgoingCircuit()).(interface{ Validate() error }); ok {
 		if err := v.Validate(); err != nil {
 			return ForwardValidationError{
 				field:  "OutgoingCircuit",
@@ -1265,8 +2041,28 @@ func (m *Forward) Validate() error {
 		}
 	}
 
+	if len(errors) > 0 {
+		return ForwardMultiError(errors)
+	}
+
 	return nil
 }
+
+// ForwardMultiError is an error wrapping multiple validation errors returned
+// by Forward.ValidateAll() if the designated constraints aren't met.
+type ForwardMultiError []error
+
+// Error returns a concatenation of all the error messages it wraps.
+func (m ForwardMultiError) Error() string {
+	msgs := make([]string, 0, len(m))
+	for _, err := range m {
+		msgs = append(msgs, err.Error())
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// AllErrors returns a list of validation violation errors.
+func (m ForwardMultiError) AllErrors() []error { return m }
 
 // ForwardValidationError is the validation error returned by Forward.Validate
 // if the designated constraints aren't met.

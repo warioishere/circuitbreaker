@@ -84,6 +84,11 @@ type peerInterceptEvent struct {
 	interceptEvent
 
 	peerInitiated bool
+
+	// outgoingBlocked is set when the outgoing peer's minimum local balance
+	// does not allow this htlc. Such htlcs are failed in every mode, because
+	// queueing them does not bring liquidity back.
+	outgoingBlocked bool
 }
 
 type peerResolvedEvent struct {
@@ -290,6 +295,19 @@ func (p *peerController) run(ctx context.Context) error {
 				}
 
 				logger.Infow("Replay")
+
+				continue
+			}
+
+			if event.outgoingBlocked {
+				logger.Infow("Outgoing local balance too low",
+					"outgoingChannel", event.outgoingChannel)
+
+				if err := event.resume(false); err != nil {
+					return err
+				}
+
+				p.incrCounter(eventReject)
 
 				continue
 			}

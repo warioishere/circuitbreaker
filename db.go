@@ -74,6 +74,13 @@ var migrations = &migrate.MemoryMigrationSource{
 				`CREATE INDEX add_time_index ON forwarding_history (add_time);`,
 			},
 		},
+		{
+			Id: "4",
+			Up: []string{
+				`ALTER TABLE limits ADD COLUMN min_local_balance_percent INTEGER NOT NULL DEFAULT 0
+					CHECK(min_local_balance_percent BETWEEN 0 AND 100);`,
+			},
+		},
 	},
 }
 
@@ -136,6 +143,12 @@ type Limit struct {
 	MaxHourlyRate int64
 	MaxPending    int64
 	Mode          Mode
+
+	// MinLocalBalancePercent is the share of the total channel capacity with
+	// this peer that must remain on the local side after forwarding a htlc
+	// out to this peer. Htlcs that would push the local balance below it are
+	// failed. Zero disables the check.
+	MinLocalBalancePercent int64
 }
 
 type Limits struct {
@@ -148,12 +161,12 @@ func (d *Db) UpdateLimit(ctx context.Context, peer route.Vertex,
 
 	peerHex := hex.EncodeToString(peer[:])
 
-	const replace string = `REPLACE INTO limits(peer, htlc_max_pending, htlc_max_hourly_rate, mode) VALUES(?, ?, ?, ?);`
+	const replace string = `REPLACE INTO limits(peer, htlc_max_pending, htlc_max_hourly_rate, mode, min_local_balance_percent) VALUES(?, ?, ?, ?, ?);`
 
 	_, err := d.db.ExecContext(
 		ctx, replace, peerHex,
 		limit.MaxPending, limit.MaxHourlyRate,
-		limit.Mode.String(),
+		limit.Mode.String(), limit.MinLocalBalancePercent,
 	)
 
 	return err
@@ -175,7 +188,7 @@ func (d *Db) ClearLimit(ctx context.Context, peer route.Vertex) error {
 
 func (d *Db) GetLimits(ctx context.Context) (*Limits, error) {
 	const query string = `
-	SELECT peer, htlc_max_pending, htlc_max_hourly_rate, mode from limits;`
+	SELECT peer, htlc_max_pending, htlc_max_hourly_rate, mode, min_local_balance_percent from limits;`
 
 	rows, err := d.db.QueryContext(ctx, query)
 	if err != nil {
@@ -193,6 +206,7 @@ func (d *Db) GetLimits(ctx context.Context) (*Limits, error) {
 		)
 		err := rows.Scan(
 			&peerHex, &limit.MaxPending, &limit.MaxHourlyRate, &modeStr,
+			&limit.MinLocalBalancePercent,
 		)
 		if err != nil {
 			return nil, err

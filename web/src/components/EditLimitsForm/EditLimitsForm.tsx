@@ -37,6 +37,9 @@ const EditLimitsForm = ({
   );
   const [maxPending, setMaxPending] = useState(initialValues?.maxPending || '');
   const [mode, setMode] = useState<Mode>(initialValues?.mode || Mode.Fail);
+  const [minLocalBalancePercent, setMinLocalBalancePercent] = useState(
+    initialValues?.minLocalBalancePercent || '0'
+  );
 
   const [isUseDefaultValues, setIsUseDefaultValues] = useState(false);
 
@@ -56,18 +59,25 @@ const EditLimitsForm = ({
       setMaxPending(defaultLimit.maxPending);
       if (defaultLimit.maxPending === '0') setIsMaxPendingUnlimited(true);
       setMode(defaultLimit.mode);
+      setMinLocalBalancePercent(defaultLimit.minLocalBalancePercent);
     } else {
       setMaxHourlyRate('');
       setIsMaxHourlyRateUnlimited(false);
       setMaxPending('');
       setIsMaxPendingUnlimited(false);
       setMode(Mode.Fail);
+      setMinLocalBalancePercent('0');
     }
   };
 
   const handleSubmit: React.FormEventHandler = (e) => {
     e.preventDefault();
-    onSubmit({ maxHourlyRate, maxPending, mode });
+    onSubmit({
+      maxHourlyRate,
+      maxPending,
+      mode,
+      minLocalBalancePercent: minLocalBalancePercent || '0',
+    });
   };
 
   const isModeBlock = mode === Mode.Block;
@@ -82,7 +92,9 @@ const EditLimitsForm = ({
     (initialValues &&
       maxHourlyRate === initialValues.maxHourlyRate &&
       maxPending === initialValues.maxPending &&
-      mode === initialValues.mode);
+      mode === initialValues.mode &&
+      (minLocalBalancePercent || '0') ===
+        initialValues.minLocalBalancePercent);
 
   const handleModeChange = (value: Mode) => {
     setMode(value as Mode);
@@ -260,6 +272,26 @@ const EditLimitsForm = ({
             <Alert severity="warning">{t('queue-alert')}</Alert>
           </Box>
         )}
+      </Box>
+      <Box sx={{ mb: 4 }}>
+        <InputLabel>{t('min-local-balance')}</InputLabel>
+        <InputBase
+          fullWidth
+          type="number"
+          value={minLocalBalancePercent}
+          inputProps={{ min: '0', max: '100' }}
+          onChange={(e) => setMinLocalBalancePercent(e.target.value)}
+          disabled={isUseDefaultValues}
+          sx={{ mb: 2 }}
+        />
+        <Box sx={{ display: 'flex', alignItems: 'center' }}>
+          <Box sx={{ mr: '6px', img: { display: 'block' } }}>
+            <Image src="/icons/info.svg" width="14" height="14" alt="info" />
+          </Box>
+          <Typography sx={{ fontSize: '10px', color: '#5C6484' }}>
+            {t('min-local-balance-description')}
+          </Typography>
+        </Box>
       </Box>
       <Box sx={{ display: 'flex', gap: 4 }}>
         <PrimaryButton fullWidth type="submit" disabled={isButtonDisabled}>

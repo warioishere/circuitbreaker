@@ -1,15 +1,15 @@
-version: v1
+version: v2
 plugins:
-  - name: go
+  - local: protoc-gen-go
     out: .
     opt: paths=source_relative
     strategy: directory
-  - name: go-grpc
+  - local: protoc-gen-go-grpc
     out: .
     opt: paths=source_relative
-  - name: grpc-gateway
+  - local: protoc-gen-grpc-gateway
     out: .
     opt: logtostderr=true,paths=source_relative
-  - name: validate
+  - local: protoc-gen-validate
     out: .
     opt: lang=go,paths=source_relative

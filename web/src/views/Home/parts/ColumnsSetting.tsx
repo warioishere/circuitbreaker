@@ -145,6 +145,13 @@ const ColumnsSetting = ({
             handleToggleSettings('limit.mode');
           }}
         />
+        <ColumnOption
+          text={t('limit.minLocalBalancePercent')}
+          isChecked={checkedSettings['limit.minLocalBalancePercent']}
+          onClick={() => {
+            handleToggleSettings('limit.minLocalBalancePercent');
+          }}
+        />
       </List>
     </ClickAwayListener>
   );

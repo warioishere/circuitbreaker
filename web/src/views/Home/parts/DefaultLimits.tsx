@@ -29,6 +29,7 @@ const Config = ({ type, value }: ConfigProps) => {
         return '-';
       return t(`modes.${value}`);
     }
+    if (type === 'min-local-balance') return value === '0' ? '-' : `${value}%`;
     if (defaultLimit.mode === Mode.Block) return '-';
     if (value === '0') return '∞';
     return value;
@@ -92,6 +93,10 @@ const DefaultLimits = () => {
           />
           <Config type="max-pending" value={data!.defaultLimit.maxPending} />
           <Config type="mode" value={data!.defaultLimit.mode} />
+          <Config
+            type="min-local-balance"
+            value={data!.defaultLimit.minLocalBalancePercent}
+          />
         </Box>
         <Box sx={{ display: 'flex', alignItems: 'center' }}>
           <PrimaryButton onClick={() => setIsModalOpen(true)}>

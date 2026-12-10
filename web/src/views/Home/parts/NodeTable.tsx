@@ -132,6 +132,14 @@ const columns: Column[] = [
     },
     style: limitStyle,
   },
+  {
+    id: 'limit.minLocalBalancePercent',
+    format: (t: TFunction, nodeLimit: NodeLimit, value?: string) => {
+      if (!nodeLimit.limit) return t('default');
+      return value === '0' ? '-' : `${value}%`;
+    },
+    style: limitStyle,
+  },
 ];
 
 function sortObjectsByKey(
@@ -233,6 +241,7 @@ const NodeTable = () => {
     'limit.maxPending': true,
     'limit.maxHourlyRate': true,
     'limit.mode': true,
+    'limit.minLocalBalancePercent': true,
   });
 
   if (!data) return null;
@@ -268,6 +277,7 @@ const NodeTable = () => {
     'limit.maxHourlyRate',
     'limit.maxPending',
     'limit.mode',
+    'limit.minLocalBalancePercent',
   ];
 
   const limitOptionsFiltered = limitOptions.filter(

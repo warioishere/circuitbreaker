@@ -9,11 +9,11 @@ on:
 jobs:
   unit-test:
     runs-on: ubuntu-latest
-    container: golang:1.19
+    container: golang:1.26
 
     steps:
       - name: Check out repository code
-        uses: actions/checkout@v2
+        uses: actions/checkout@v7
 
       - name: Run tests
         run: go test -cover ./...
