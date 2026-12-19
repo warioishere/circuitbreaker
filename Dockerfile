@@ -7,7 +7,7 @@ COPY web .
 RUN yarn install --frozen-lockfile --network-timeout 1000000 && yarn build-export
 
 ### Build backend
-FROM golang:1.26-alpine AS build_backend
+FROM golang:1.27-alpine AS build_backend
 
 ARG BUILD_VERSION
 

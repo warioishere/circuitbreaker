@@ -54,7 +54,7 @@ and day on a peer-by-peer basis.
 ## How to use
 
 ### Requirements
-* `go` 1.26.10
+* `go` 1.27.5
 * `lnd` version 0.15.4-beta or above.
 
 ### Configuration
@@ -100,6 +100,24 @@ of the server only; use an ssh tunnel to reach it:
 
 The defaults can be changed through environment variables, see the header of
 the script.
+
+## How to update
+
+* Make a copy of `circuitbreaker.db` first. Database migrations are applied
+  on start and an older version does not start on a database that a newer
+  version has migrated.
+* Get the new version:
+  * Run locally: `git pull`, then `go install` and restart `circuitbreaker`.
+  * btcpayserver-docker: `git pull`, then run `./btcpay-docker-setup.sh`
+    again. It rebuilds the image and replaces the container. The database
+    volume is kept.
+  * Docker image: pull or build the new image and recreate the container
+    with the same database volume.
+* Limits are stored in the database and are kept across updates.
+
+While `circuitbreaker` is not running, no limits are enforced: unless `lnd`
+runs with `requireinterceptor=true`, it forwards htlcs without waiting for an
+interceptor.
 
 ## Operating modes
 
