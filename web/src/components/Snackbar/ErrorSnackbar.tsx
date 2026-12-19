@@ -55,5 +55,6 @@ const ErrorSnackbar = forwardRef<HTMLDivElement, CustomContentProps>(
     </SnackbarContent>
   )
 );
+ErrorSnackbar.displayName = 'ErrorSnackbar';
 
 export default ErrorSnackbar;

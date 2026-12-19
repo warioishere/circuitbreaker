@@ -75,7 +75,7 @@ const Checkbox = ({ variant = 'primary', ...rest }: CheckboxProps) => (
     checkedIcon={<BpCheckedIcon variant={variant} />}
     icon={<BpIcon variant={variant} />}
     indeterminateIcon={<BpIndeterminateIcon variant={variant} />}
-    inputProps={{ 'aria-label': 'Checkbox' }}
+    slotProps={{ input: { 'aria-label': 'Checkbox' } }}
     sx={{
       '&:hover': { bgcolor: 'transparent' },
     }}

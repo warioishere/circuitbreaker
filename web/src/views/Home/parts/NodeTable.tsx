@@ -183,7 +183,6 @@ const NodeTableHeaderRow = ({
   return (
     <TableRow>
       {columnGroups.map((columnGroup, groupIndex) => (
-        // eslint-disable-next-line
         <React.Fragment key={groupIndex}>
           {columnGroup.map((column, columnIndex) => (
             <TableCell
@@ -415,8 +414,8 @@ const NodeTable = () => {
                     limits.length > 0 && selected.length === limits.length
                   }
                   onChange={handleSelectAllClick}
-                  inputProps={{
-                    'aria-label': 'select all nodes',
+                  slotProps={{
+                    input: { 'aria-label': 'select all nodes' },
                   }}
                 />
               </TableCell>
@@ -494,8 +493,8 @@ const NodeTable = () => {
                           size="small"
                           color="primary"
                           checked={isItemSelected}
-                          inputProps={{
-                            'aria-labelledby': nodeLimit.node,
+                          slotProps={{
+                            input: { 'aria-labelledby': nodeLimit.node },
                           }}
                         />
                       </TableCell>

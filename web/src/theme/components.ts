@@ -151,9 +151,9 @@ const components: Theme['components'] = {
               color: '#6E6F78 !important',
               opacity: 1,
             },
-            '&.MuiInputBase-inputAdornedStart': {
-              pl: 2,
-            },
+          },
+          '&.MuiInputBase-adornedStart .MuiInputBase-input': {
+            pl: 2,
           },
           height: '39px',
           px: 4,
@@ -327,7 +327,7 @@ const components: Theme['components'] = {
         theme.unstable_sx({
           borderRadius: '8px',
           p: 4,
-          '&.MuiAlert-standardWarning': {
+          '&.MuiAlert-standard.MuiAlert-colorWarning': {
             backgroundColor: 'warning.light',
           },
           '.MuiAlert-icon': {

@@ -1,4 +1,7 @@
 module.exports = {
+  // The app is exported as static files to out/. The build-export script
+  // copies them to where the go binary embeds them from.
+  output: 'export',
   images: {
     unoptimized: true,
   },
@@ -14,4 +17,3 @@ module.exports = {
   },
   generateBuildId: () => 'circuitbreaker-build-id',
 };
-

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import {
   Box,
+  ClickAwayListener,
   Typography,
   Drawer,
   List,
@@ -9,7 +10,6 @@ import {
   Divider,
   useMediaQuery,
 } from '@mui/material';
-import { ClickAwayListener } from '@mui/base';
 import { useTranslation } from 'react-i18next';
 import Image from 'next/image';
 import { useTheme } from '@mui/material/styles';
@@ -50,7 +50,7 @@ const ColumnsSetting = ({
 
   const [showSettings, setShowSettings] = useState(false);
 
-  const ColumnSettingOptions = () => (
+  const renderColumnSettingOptions = () => (
     <ClickAwayListener onClickAway={() => setShowSettings(false)}>
       <List>
         <Typography variant="h5" sx={{ px: 3, py: 1 }}>
@@ -201,7 +201,7 @@ const ColumnsSetting = ({
               transition: 'all 150ms ease-in-out',
             }}
           >
-            <ColumnSettingOptions />
+            {renderColumnSettingOptions()}
           </Box>
         </Box>
       ) : (
@@ -236,7 +236,7 @@ const ColumnsSetting = ({
               display: { xs: 'initial', md: 'none' },
             }}
           >
-            <ColumnSettingOptions />
+            {renderColumnSettingOptions()}
           </Drawer>
         </>
       )}
